@@ -44,5 +44,10 @@ func main() {
 	for _, p := range v[len(v)-3:] {
 		part1 *= p.id
 	}
+	part2 := uint64(1)
+	for _, p := range v[:3] {
+		part2 *= p.id
+	}
 	fmt.Println("Part 1:", part1)
+	fmt.Println("Part 2:", part2)
 }
