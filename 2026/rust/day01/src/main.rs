@@ -13,5 +13,6 @@ fn main() {
     }
     let mut v: Vec<(u64, u32)> = counts.into_iter().collect();
     v.sort_by(|a, b| b.1.cmp(&a.1));
-    println!("{:?}", v);
+    let answer: u64 = v.iter().take(3).map(|x| x.0).product();
+    println!("{}", answer);
 }
