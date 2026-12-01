@@ -1,4 +1,4 @@
-# Day 01 – What I Used
+# Day 01 – Cheat Sheet
 
 ## Rust
 
