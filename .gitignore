@@ -1,2 +1,6 @@
 input.txt
 target/
+
+
+.ruff_cache/
+__pycache__/
