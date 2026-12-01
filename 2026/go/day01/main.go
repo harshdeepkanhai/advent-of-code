@@ -12,6 +12,7 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
+	counts := make(map[uint64]int)
 	for _, line := range strings.Split(string(data), "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" {
@@ -21,6 +22,7 @@ func main() {
 		if err != nil {
 			panic(err)
 		}
-		fmt.Println(id)
+		counts[id]++
 	}
+	fmt.Println(counts)
 }
