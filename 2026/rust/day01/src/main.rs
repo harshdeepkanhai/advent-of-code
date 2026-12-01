@@ -12,7 +12,7 @@ fn main() {
         *counts.entry(id).or_insert(0) += 1;
     }
     let mut v: Vec<(u64, u32)> = counts.into_iter().collect();
-    v.sort_by(|a, b| b.1.cmp(&a.1));
+    v.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
     let part1: u64 = v.iter().take(3).map(|x| x.0).product();
     let part2: u64 = v.iter().rev().take(3).map(|x| x.0).product();
     println!("Part 1: {}", part1);
