@@ -11,5 +11,7 @@ fn main() {
         let id: u64 = line.parse().unwrap();
         *counts.entry(id).or_insert(0) += 1;
     }
-    println!("{:?}", counts);
+    let mut v: Vec<(u64, u32)> = counts.into_iter().collect();
+    v.sort_by(|a, b| b.1.cmp(&a.1));
+    println!("{:?}", v);
 }
