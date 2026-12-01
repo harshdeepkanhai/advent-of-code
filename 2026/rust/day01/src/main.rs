@@ -1,11 +1,15 @@
+use std::collections::HashMap;
+
 fn main() {
     let input = std::fs::read_to_string("input.txt").unwrap();
+    let mut counts: HashMap<u64, u32> = HashMap::new();
     for line in input.lines() {
         let line = line.trim();
         if line.is_empty() {
             continue;
         }
         let id: u64 = line.parse().unwrap();
-        println!("{}", id);
+        *counts.entry(id).or_insert(0) += 1;
     }
+    println!("{:?}", counts);
 }
