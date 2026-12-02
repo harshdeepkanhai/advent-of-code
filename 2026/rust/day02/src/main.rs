@@ -8,6 +8,17 @@ fn distance(cur: usize, target: usize) -> usize {
     (target + 5 - cur) % 6 + 1
 }
 
+fn travel(program: &str) -> u64 {
+    let mut pos = 0;
+    let mut total = 0u64;
+    for ch in program.trim().chars() {
+        let target = color_index(ch);
+        total += distance(pos, target) as u64;
+        pos = target;
+    }
+    total
+}
+
 fn main() {}
 
 #[cfg(test)]
@@ -26,5 +37,17 @@ mod tests {
         assert_eq!(distance(4, 1), 3);
         assert_eq!(distance(5, 0), 1);
         assert_eq!(distance(3, 3), 6);
+    }
+
+    #[test]
+    fn examples() {
+        for (prog, want) in [
+            ("obbvb", 16),
+            ("roygbv", 11),
+            ("vbgyor", 30),
+            ("vvvvvv", 35),
+        ] {
+            assert_eq!(travel(prog), want, "failed on {prog}");
+        }
     }
 }
