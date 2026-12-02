@@ -76,3 +76,20 @@ func TestBestNext(t *testing.T) {
 		}
 	}
 }
+
+func TestTravelGreedy(t *testing.T) {
+	cases := []struct {
+		prog string
+		want int
+	}{
+		{"rybryb", 32},
+		{"vrvbvg", 33},
+		{"groovyyoyo", 55},
+		{"roygbvroygbvroygbv", 103},
+	}
+	for _, c := range cases {
+		if got := travelGreedy(c.prog); got != c.want {
+			t.Errorf("travelGreedy(%q) = %d, want %d", c.prog, got, c.want)
+		}
+	}
+}

@@ -50,6 +50,21 @@ func travel(program string) int {
 	return total
 }
 
+func travelGreedy(program string) int {
+	counts := countColors(program)
+	pos, total := 0, 0
+	for {
+		target, ok := bestNext(pos, counts)
+		if !ok {
+			break
+		}
+		total += distance(pos, target)
+		counts[target]--
+		pos = target
+	}
+	return total
+}
+
 func main() {
 	data, err := os.ReadFile("input.txt")
 	if err != nil {
