@@ -54,3 +54,25 @@ func TestCountColors(t *testing.T) {
 		t.Errorf("countColors = %v, want %v", got, want)
 	}
 }
+
+func TestBestNext(t *testing.T) {
+	cases := []struct {
+		pos    int
+		counts [n]int
+		wantC  int
+		wantOK bool
+	}{
+		{0, [n]int{2, 0, 2, 0, 2, 0}, 0, true}, // on r, r available → r
+		{0, [n]int{0, 0, 2, 0, 2, 0}, 4, true}, // r and v empty → b
+		{4, [n]int{0, 0, 2, 0, 0, 0}, 2, true}, // on b, only y left → y
+		{5, [n]int{1, 0, 0, 0, 0, 0}, 0, true}, // on v, only r left (the blind-spot catcher 🙈)
+		{0, [n]int{}, 0, false},                // empty army → not found
+	}
+	for _, c := range cases {
+		gotC, gotOK := bestNext(c.pos, c.counts)
+		if gotC != c.wantC || gotOK != c.wantOK {
+			t.Errorf("bestNext(%d, %v) = (%d, %v), want (%d, %v)",
+				c.pos, c.counts, gotC, gotOK, c.wantC, c.wantOK)
+		}
+	}
+}

@@ -9,6 +9,16 @@ import (
 const colors = "roygbv"
 const n = len(colors)
 
+func bestNext(pos int, counts [n]int) (int, bool) {
+	for j := n; j >= 1; j-- {
+		c := (pos + j) % n
+		if counts[c] > 0 {
+			return c, true
+		}
+	}
+	return 0, false
+}
+
 func colorIndex(c rune) int {
 	i := strings.IndexRune(colors, c)
 	if i == -1 {
