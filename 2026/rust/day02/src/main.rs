@@ -19,7 +19,11 @@ fn travel(program: &str) -> u64 {
     total
 }
 
-fn main() {}
+fn main() {
+    let input = std::fs::read_to_string("input.txt").unwrap();
+    let part1: u64 = travel(&input);
+    println!("Part 1: {}", part1);
+}
 
 #[cfg(test)]
 mod tests {
