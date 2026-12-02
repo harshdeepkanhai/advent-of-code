@@ -35,10 +35,22 @@ fn count_colors(program: &str) -> [usize; N] {
     counts
 }
 
+fn travel_greedy(program: &str) -> u64 {
+    let mut counts = count_colors(program);
+    let mut pos = 0;
+    let mut total = 0u64;
+    while let Some(target) = best_next(pos, &counts) {
+        total += distance(pos, target) as u64;
+        counts[target] -= 1;
+        pos = target;
+    }
+    total
+}
+
 fn main() {
     let input = std::fs::read_to_string("input.txt").unwrap();
-    let part1: u64 = travel(&input);
-    println!("Part 1: {}", part1);
+    println!("Part 1: {}", travel(&input));
+    println!("Part 1: {}", travel_greedy(&input));
 }
 
 #[cfg(test)]
@@ -82,5 +94,17 @@ mod tests {
         assert_eq!(best_next(0, &[0, 0, 2, 0, 2, 0]), Some(4));
         assert_eq!(best_next(4, &[0, 0, 2, 0, 0, 0]), Some(2));
         assert_eq!(best_next(0, &[0; N]), None);
+    }
+
+    #[test]
+    fn greedy_examples() {
+        for (prog, want) in [
+            ("rybryb", 32),
+            ("vrvbvg", 33),
+            ("groovyyoyo", 55),
+            ("roygbvroygbvroygbv", 103),
+        ] {
+            assert_eq!(travel_greedy(prog), want, "failed on {prog}");
+        }
     }
 }
