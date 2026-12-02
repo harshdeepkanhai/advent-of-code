@@ -19,4 +19,15 @@ func distance(cur, target int) int {
 	return (target+5-cur)%6 + 1
 }
 
+func travel(program string) int {
+	pos := 0
+	total := 0
+	for _, ch := range strings.TrimSpace(program) {
+		target := colorIndex(ch)
+		total += distance(pos, target)
+		pos = target
+	}
+	return total
+}
+
 func main() {}

@@ -30,3 +30,20 @@ func TestDistance(t *testing.T) {
 		}
 	}
 }
+
+func TestTravel(t *testing.T) {
+	cases := []struct {
+		prog string
+		want int
+	}{
+		{"obbvb", 16},
+		{"roygbv", 11},
+		{"vbgyor", 30},
+		{"vvvvvv", 35},
+	}
+	for _, c := range cases {
+		if got := travel(c.prog); got != c.want {
+			t.Errorf("travel(%q) = %d, want %d", c.prog, got, c.want)
+		}
+	}
+}
