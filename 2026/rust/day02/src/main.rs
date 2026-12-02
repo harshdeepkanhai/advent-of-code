@@ -1,6 +1,13 @@
 const COLORS: &str = "roygbv";
 const N: usize = COLORS.len();
 
+fn best_next(pos: usize, counts: &[usize; N]) -> Option<usize> {
+    (1..=N)
+        .rev()
+        .map(|j| (pos + j) % N)
+        .find(|&c| counts[c] > 0)
+}
+
 fn color_index(c: char) -> usize {
     COLORS.find(c).expect("unknown color")
 }
@@ -67,5 +74,13 @@ mod tests {
     #[test]
     fn counts_rybryb() {
         assert_eq!(count_colors("rybryb"), [2, 0, 2, 0, 2, 0]);
+    }
+
+    #[test]
+    fn compass() {
+        assert_eq!(best_next(0, &[2, 0, 2, 0, 2, 0]), Some(0));
+        assert_eq!(best_next(0, &[0, 0, 2, 0, 2, 0]), Some(4));
+        assert_eq!(best_next(4, &[0, 0, 2, 0, 0, 0]), Some(2));
+        assert_eq!(best_next(0, &[0; N]), None);
     }
 }
