@@ -7,6 +7,7 @@ import (
 )
 
 const colors = "roygbv"
+const n = len(colors)
 
 func colorIndex(c rune) int {
 	i := strings.IndexRune(colors, c)
@@ -14,6 +15,14 @@ func colorIndex(c rune) int {
 		panic(fmt.Sprintf("unknown color %q", c))
 	}
 	return i
+}
+
+func countColors(program string) [n]int {
+	var counts [n]int
+	for _, ch := range strings.TrimSpace(program) {
+		counts[colorIndex(ch)]++
+	}
+	return counts
 }
 
 func distance(cur, target int) int {

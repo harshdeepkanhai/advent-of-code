@@ -47,3 +47,10 @@ func TestTravel(t *testing.T) {
 		}
 	}
 }
+
+func TestCountColors(t *testing.T) {
+	want := [n]int{2, 0, 2, 0, 2, 0}
+	if got := countColors("rybryb"); got != want {
+		t.Errorf("countColors = %v, want %v", got, want)
+	}
+}
