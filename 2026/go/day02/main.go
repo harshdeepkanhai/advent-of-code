@@ -71,4 +71,5 @@ func main() {
 		panic(err)
 	}
 	fmt.Println("Part 1:", travel(string(data)))
+	fmt.Println("Part 2:", travelGreedy(string(data)))
 }
