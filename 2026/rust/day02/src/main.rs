@@ -1,4 +1,5 @@
 const COLORS: &str = "roygbv";
+const N: usize = COLORS.len();
 
 fn color_index(c: char) -> usize {
     COLORS.find(c).expect("unknown color")
@@ -17,6 +18,14 @@ fn travel(program: &str) -> u64 {
         pos = target;
     }
     total
+}
+
+fn count_colors(program: &str) -> [usize; N] {
+    let mut counts = [0; N];
+    for ch in program.trim().chars() {
+        counts[color_index(ch)] += 1;
+    }
+    counts
 }
 
 fn main() {
@@ -53,5 +62,10 @@ mod tests {
         ] {
             assert_eq!(travel(prog), want, "failed on {prog}");
         }
+    }
+
+    #[test]
+    fn counts_rybryb() {
+        assert_eq!(count_colors("rybryb"), [2, 0, 2, 0, 2, 0]);
     }
 }
