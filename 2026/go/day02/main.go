@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"strings"
 )
 
@@ -30,4 +31,10 @@ func travel(program string) int {
 	return total
 }
 
-func main() {}
+func main() {
+	data, err := os.ReadFile("input.txt")
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println("Part 1:", travel(string(data)))
+}
