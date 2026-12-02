@@ -16,3 +16,17 @@ func TestColorIndex(t *testing.T) {
 		}
 	}
 }
+
+func TestDistance(t *testing.T) {
+	cases := []struct{ cur, target, want int }{
+		{0, 1, 1},
+		{4, 1, 3},
+		{5, 0, 1},
+		{3, 3, 6},
+	}
+	for _, c := range cases {
+		if got := distance(c.cur, c.target); got != c.want {
+			t.Errorf("distance(%d, %d) = %d, want %d", c.cur, c.target, got, c.want)
+		}
+	}
+}

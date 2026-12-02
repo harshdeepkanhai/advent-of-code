@@ -15,4 +15,8 @@ func colorIndex(c rune) int {
 	return i
 }
 
+func distance(cur, target int) int {
+	return (target+5-cur)%6 + 1
+}
+
 func main() {}
