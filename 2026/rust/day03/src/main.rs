@@ -61,7 +61,9 @@ fn count_rotated(grid: &[Vec<bool>]) -> usize {
 
 fn main() {
     let input = std::fs::read_to_string("input.txt").unwrap();
-    println!("Part 1: {}", count_squares(&parse(&input)));
+    let grid = parse(&input);
+    println!("Part 1: {}", count_squares(&grid));
+    println!("Part 2: {}", count_rotated(&grid));
 }
 
 #[cfg(test)]
