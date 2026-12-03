@@ -26,6 +26,14 @@ fn count_squares(grid: &[Vec<bool>]) -> usize {
     count
 }
 
+fn tree_at(grid: &[Vec<bool>], r: i64, c: i64) -> bool {
+    if r < 0 || c < 0 {
+        return false;
+    }
+    let (r, c) = (r as usize, c as usize);
+    r < grid.len() && c < grid[r].len() && grid[r][c]
+}
+
 fn main() {
     let input = std::fs::read_to_string("input.txt").unwrap();
     println!("Part 1: {}", count_squares(&parse(&input)));
@@ -71,5 +79,14 @@ mod tests {
         for (map, want) in cases {
             assert_eq!(count_squares(&parse(map)), want, "failed on\n{map}");
         }
+    }
+
+    #[test]
+    fn tree_at_edges() {
+        let g = parse("#.\n.#");
+        assert!(tree_at(&g, 0, 0));
+        assert!(!tree_at(&g, 0, 1));
+        assert!(!tree_at(&g, -1, 0));
+        assert!(!tree_at(&g, 0, 5));
     }
 }
