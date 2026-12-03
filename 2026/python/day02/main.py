@@ -5,6 +5,21 @@ from pathlib import Path
 COLORS = "roygbv"
 N = len(COLORS)
 
+def best_next(pos: int, counts: list[int]) -> int | None:
+    """
+    >>> best_next(0, [2, 0, 2, 0, 2, 0])
+    0
+    >>> best_next(0, [0, 0, 2, 0, 2, 0])
+    4
+    >>> best_next(4, [0, 0, 2, 0, 0, 0])
+    2
+    >>> best_next(5, [1, 0, 0, 0, 0, 0])
+    0
+    >>> best_next(0, [0] * N) is None
+    True
+    """
+    candidates = ((pos - k) % N for k in range(len(counts)))
+    return next((c for c in candidates if counts[c] > 0), None)
 
 def color_index(c: str) -> int:
     """
@@ -49,7 +64,7 @@ def count_colors(program: str) -> list[int]:
     """
     counts = [0] * N
     for ch in program.strip():
-        counts[color_index(ch)] += 1        # BLANK G (you know this one 😉)
+        counts[color_index(ch)] += 1
     return counts
 
 if __name__ == "__main__":
