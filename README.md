@@ -8,11 +8,12 @@ learn each one by translating the same algorithm.
 ```
 advent-of-code/
 ├── 2026/
-│   ├── rust/day01/
-│   ├── go/day01/
-│   ├── python/day01/
-│   ├── node/day01/
-│   └── deno/day01/
+│   ├── rust/dayNN/
+│   ├── go/dayNN/
+│   ├── python/dayNN/
+│   ├── node/dayNN/
+│   └── deno/dayNN/
+├── .cargo/config.toml
 ├── mise.toml
 ├── .gitignore
 └── .gitattributes
@@ -32,6 +33,16 @@ Each day folder holds the solution and a `NOTES.md` cheat sheet of what I used i
 
 Folders are named after the **runtime**, so the same language on different runtimes stays separate.
 
+### Tests
+
+From Day 2 on, solutions are built test-first against the puzzle's examples.
+
+| Runtime | Tests live in | Run |
+|---|---|---|
+| 🦀 Rust | `#[cfg(test)] mod tests` in `main.rs` | `cargo test` |
+| 🐹 Go | `main_test.go` | `go test` |
+| 🐍 Python | doctests in `main.py` | `python -m doctest main.py -v` |
+
 ## Setup
 
 Toolchain versions are pinned in [`mise.toml`](mise.toml). With [mise](https://mise.jdx.dev/) installed:
@@ -42,11 +53,13 @@ mise install
 
 ### Notes
 - This repository uses **SHA-256** object format. Cloning requires a recent Git with SHA-256 support.
+- Cargo's Git library can't read SHA-256 repos, so `cargo new` would create a nested `.git`.
+  [`.cargo/config.toml`](.cargo/config.toml) sets `vcs = "none"` to prevent this.
 - Line endings are normalized to **LF** via `.gitattributes`.
 
 ## Puzzle inputs
 
-Puzzle inputs are **not committed**, as requested by the Advent of Code creator.
+Puzzle inputs and puzzle text are **not committed**, as requested by the Advent of Code creator.
 To run a solution, download your own input from the puzzle page and save it as `input.txt`
 in the day folder.
 
@@ -57,6 +70,7 @@ in the day folder.
 | Day | Puzzle | ⭐ | Rust | Go | Python | Node | Deno |
 |---|---|---|---|---|---|---|---|
 | 01 | Dusty Shed | ⭐⭐ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| 02 | Fulminating Farmland | ⭐⭐ | ✅ | ✅ | ✅ | ⏳ | ⏳ |
 
 ## Commit conventions
 
