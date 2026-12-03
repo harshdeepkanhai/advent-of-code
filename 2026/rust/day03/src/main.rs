@@ -27,7 +27,8 @@ fn count_squares(grid: &[Vec<bool>]) -> usize {
 }
 
 fn main() {
-    println!("Hello, world!");
+    let input = std::fs::read_to_string("input.txt").unwrap();
+    println!("Part 1: {}", count_squares(&parse(&input)));
 }
 
 #[cfg(test)]
