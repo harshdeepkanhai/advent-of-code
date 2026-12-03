@@ -1,3 +1,7 @@
+from itertools import pairwise
+from pathlib import Path
+
+
 COLORS = "roygbv"
 N = len(COLORS)
 
@@ -23,3 +27,21 @@ def distance(cur: int, target: int) -> int:
     6
     """
     return (target - cur - 1) % N + 1
+
+def travel(program: str) -> int:
+    """
+    >>> travel("obbvb")
+    16
+    >>> travel("roygbv")
+    11
+    >>> travel("vbgyor")
+    30
+    >>> travel("vvvvvv")
+    35
+    """
+    stops = [0] + [color_index(ch) for ch in program.strip()]
+    return sum(distance(a, b) for a, b in pairwise(stops))
+
+if __name__ == "__main__":
+    text = (Path(__file__).parent / "input.txt").read_text()
+    print("Part 1:", travel(text))
