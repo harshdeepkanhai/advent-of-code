@@ -42,6 +42,16 @@ def travel(program: str) -> int:
     stops = [0] + [color_index(ch) for ch in program.strip()]
     return sum(distance(a, b) for a, b in pairwise(stops))
 
+def count_colors(program: str) -> list[int]:
+    """
+    >>> count_colors("rybryb")
+    [2, 0, 2, 0, 2, 0]
+    """
+    counts = [0] * N
+    for ch in program.strip():
+        counts[color_index(ch)] += 1        # BLANK G (you know this one 😉)
+    return counts
+
 if __name__ == "__main__":
     text = (Path(__file__).parent / "input.txt").read_text()
     print("Part 1:", travel(text))
