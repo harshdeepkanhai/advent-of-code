@@ -71,6 +71,7 @@ in the day folder.
 |---|---|---|---|---|---|---|---|
 | 01 | Dusty Shed | ⭐⭐ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 02 | Fulminating Farmland | ⭐⭐ | ✅ | ✅ | ✅ | ⏳ | ⏳ |
+| 03 | Foggy Forest | ⭐⭐ | ✅ | ⏳ | ⏳ | ⏳ | ⏳ |
 
 ## Commit conventions
 
