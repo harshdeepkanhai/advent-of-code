@@ -89,3 +89,4 @@ def travel_greedy(program: str) -> int:
 if __name__ == "__main__":
     text = (Path(__file__).parent / "input.txt").read_text()
     print("Part 1:", travel(text))
+    print("Part 2:", travel_greedy(text))
