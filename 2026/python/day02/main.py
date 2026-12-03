@@ -67,6 +67,25 @@ def count_colors(program: str) -> list[int]:
         counts[color_index(ch)] += 1
     return counts
 
+def travel_greedy(program: str) -> int:
+    """
+    >>> travel_greedy("rybryb")
+    32
+    >>> travel_greedy("vrvbvg")
+    33
+    >>> travel_greedy("groovyyoyo")
+    55
+    >>> travel_greedy("roygbvroygbvroygbv")
+    103
+    """
+    counts = count_colors(program)
+    pos = total = 0
+    while (target := best_next(pos, counts)) is not None:
+        total += distance(pos, target)
+        counts[target] -= 1
+        pos = target
+    return total
+
 if __name__ == "__main__":
     text = (Path(__file__).parent / "input.txt").read_text()
     print("Part 1:", travel(text))
