@@ -34,6 +34,31 @@ fn tree_at(grid: &[Vec<bool>], r: i64, c: i64) -> bool {
     r < grid.len() && c < grid[r].len() && grid[r][c]
 }
 
+fn count_rotated(grid: &[Vec<bool>]) -> usize {
+    let rows = grid.len() as i64;
+    let cols = grid[0].len() as i64;
+    let mut count = 0;
+    for r in 0..rows {
+        for c in 0..cols {
+            if !tree_at(grid, r, c) {
+                continue;
+            }
+            for dr in 1..rows {
+                for dc in 0..cols {
+                    let (wr, wc) = (dc, -dr);
+                    if tree_at(grid, r + dr, c + dc)
+                        && tree_at(grid, r + wr, c + wc)
+                        && tree_at(grid, r + dr + wr, c + dc + wc)
+                    {
+                        count += 1;
+                    }
+                }
+            }
+        }
+    }
+    count
+}
+
 fn main() {
     let input = std::fs::read_to_string("input.txt").unwrap();
     println!("Part 1: {}", count_squares(&parse(&input)));
@@ -88,5 +113,34 @@ mod tests {
         assert!(!tree_at(&g, 0, 1));
         assert!(!tree_at(&g, -1, 0));
         assert!(!tree_at(&g, 0, 5));
+    }
+
+    #[test]
+    fn rotated_examples() {
+        let cases = [
+            ("#...#\n.....\n.....\n.....\n#...#", 1),
+            (".#...\n....#\n.....\n#....\n...#.", 1),
+            ("..#..\n.....\n#...#\n.....\n..#..", 1),
+            (
+                "....#..\n.......\n#......\n.......\n......#\n.......\n..#....",
+                1,
+            ),
+            (
+                "#..#..#\n.......\n.......\n#..#..#\n.......\n.......\n#..#..#",
+                6,
+            ),
+            (
+                "..#....\n....#..\n.#....#\n...#...\n#....#.\n..#....\n....#..",
+                6,
+            ),
+            ("#.###\n.##.#\n##.##\n.#.#.\n.##.#", 5),
+            (
+                "#######\n#######\n#######\n#######\n#######\n#######\n#######",
+                196,
+            ),
+        ];
+        for (map, want) in cases {
+            assert_eq!(count_rotated(&parse(map)), want, "failed on\n{map}");
+        }
     }
 }
