@@ -18,7 +18,7 @@ fn min_period(barcode: &[u8]) -> usize {
     (1..=barcode.len()).find(|&p| fits(barcode, p)).unwrap()
 }
 
-fn total(input: &str) -> usize {
+fn sum_min_periods(input: &str) -> usize {
     input
         .lines()
         .map(str::trim)
@@ -27,9 +27,15 @@ fn total(input: &str) -> usize {
         .sum()
 }
 
+fn joined_min_periods(input: &str) -> usize {
+    let joined: String = input.lines().map(str::trim).collect();
+    min_period(joined.as_bytes())
+}
+
 fn main() {
     let input = std::fs::read_to_string("input.txt").unwrap();
-    println!("Part 1: {}", total(&input));
+    println!("Part 1: {}", sum_min_periods(&input));
+    println!("Part 2: {}", joined_min_periods(&input));
 }
 
 #[cfg(test)]
@@ -62,8 +68,14 @@ mod tests {
     }
 
     #[test]
-    fn total_example() {
+    fn sum_min_periods_example() {
         let input = "rgbrgbrgbr\n?rv\no??v???y\n??bg?v??\n??b?????\n???\n";
-        assert_eq!(total(input), 16);
+        assert_eq!(sum_min_periods(input), 16);
+    }
+
+    #[test]
+    fn joined_min_periods_example() {
+        let input = "rro??\n?g\n?g???\n??r?????\n??g?\n??\nyy?v?o\n???v\nb?g??\n?y??v?or\n????r?o\n??\n?????\n?r??v?r\n";
+        assert_eq!(joined_min_periods(input), 16);
     }
 }
