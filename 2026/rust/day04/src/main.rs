@@ -18,8 +18,18 @@ fn min_period(barcode: &[u8]) -> usize {
     (1..=barcode.len()).find(|&p| fits(barcode, p)).unwrap()
 }
 
+fn total(input: &str) -> usize {
+    input
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(|line| min_period(line.as_bytes()))
+        .sum()
+}
+
 fn main() {
-    println!("Hello, world!");
+    let input = std::fs::read_to_string("input.txt").unwrap();
+    println!("Part 1: {}", total(&input));
 }
 
 #[cfg(test)]
@@ -49,5 +59,11 @@ mod tests {
         for (code, want) in cases {
             assert_eq!(min_period(code.as_bytes()), want, "failed on {code}");
         }
+    }
+
+    #[test]
+    fn total_example() {
+        let input = "rgbrgbrgbr\n?rv\no??v???y\n??bg?v??\n??b?????\n???\n";
+        assert_eq!(total(input), 16);
     }
 }
