@@ -64,7 +64,12 @@ fn press(value: u128, button: &Button) -> u128 {
     }
 }
 
-fn main() {}
+fn main() {
+    let input = std::fs::read_to_string("input.txt").unwrap();
+    let buttons = parse_buttons(&input);
+    let total: u128 = reachable(&buttons, 3).iter().sum();
+    println!("Part 1: {total}");
+}
 
 #[cfg(test)]
 mod tests {
