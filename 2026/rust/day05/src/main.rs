@@ -97,7 +97,9 @@ fn main() {
     let input = std::fs::read_to_string("input.txt").unwrap();
     let buttons = parse_buttons(&input);
     let total: u128 = reachable(&buttons, 3).iter().sum();
+    let all_total: u128 = all_reachable(&buttons).iter().sum();
     println!("Part 1: {total}");
+    println!("Part 2: {all_total}");
 }
 
 #[cfg(test)]
