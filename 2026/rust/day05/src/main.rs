@@ -75,6 +75,24 @@ fn press_capped(value: u128, button: &Button) -> u128 {
     }
 }
 
+fn all_reachable(buttons: &[Button]) -> HashSet<u128> {
+    let mut seen = HashSet::from([0u128]);
+    let mut frontier = vec![0u128];
+    while !frontier.is_empty() {
+        let mut next = Vec::new();
+        for &value in &frontier {
+            for button in buttons {
+                let n = press_capped(value, button);
+                if seen.insert(n) {
+                    next.push(n);
+                }
+            }
+        }
+        frontier = next;
+    }
+    seen
+}
+
 fn main() {
     let input = std::fs::read_to_string("input.txt").unwrap();
     let buttons = parse_buttons(&input);
@@ -137,5 +155,12 @@ mod tests {
     fn press_capped_examples() {
         assert_eq!(press_capped(4096, &Button::Mul(2)), 8192);
         assert_eq!(press_capped(8192, &Button::Mul(2)), 8192); // blocked
+    }
+
+    #[test]
+    fn all_reachable_example() {
+        let buttons = parse_buttons("[9] [*9] [/2] [1->9] [oct] [bksp]");
+        let total: u128 = all_reachable(&buttons).iter().sum();
+        assert_eq!(total, 35332647);
     }
 }
