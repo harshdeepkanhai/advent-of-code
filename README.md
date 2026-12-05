@@ -73,6 +73,7 @@ in the day folder.
 | 02 | Fulminating Farmland | ⭐⭐ | ✅ | ✅ | ✅ | ⏳ | ⏳ |
 | 03 | Foggy Forest | ⭐⭐ | ✅ | ⏳ | ⏳ | ⏳ | ⏳ |
 | 04 | Perilous Pier | ⭐⭐ | ✅ | ⏳ | ⏳ | ⏳ | ⏳ |
+| 05 | Rhythmic Factory | ⭐⭐ | ✅ | ⏳ | ⏳ | ⏳ | ⏳ |
 
 ## Commit conventions
 
