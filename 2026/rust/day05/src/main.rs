@@ -29,6 +29,21 @@ fn parse_buttons(input: &str) -> Vec<Button> {
     input.split_whitespace().map(parse_button).collect()
 }
 
+fn press(value: u128, button: &Button) -> u128 {
+    match button {
+        Button::Append(a) => format!("{value}{a}").parse().unwrap(),
+        Button::Mul(a) => value * a,
+        Button::Div(a) => value / a,
+        Button::Replace(a, b) => value
+            .to_string()
+            .replace(a.as_str(), b.as_str())
+            .parse()
+            .unwrap(),
+        Button::Oct => format!("{value:o}").parse().unwrap(),
+        Button::Bksp => value / 10,
+    }
+}
+
 fn main() {}
 
 #[cfg(test)]
@@ -49,5 +64,28 @@ mod tests {
                 Button::Bksp,
             ]
         );
+    }
+
+    #[test]
+    fn press_examples() {
+        use Button::*;
+        let cases = [
+            (0, Append("3".into()), 3),
+            (3, Append("3".into()), 33),
+            (0, Mul(11), 0),
+            (123, Mul(11), 1353),
+            (118, Div(7), 16),
+            (16, Div(7), 2),
+            (101, Replace("1".into(), "8".into()), 808),
+            (0, Replace("0".into(), "8".into()), 8),
+            (123, Oct, 173),
+            (173, Oct, 255),
+            (26, Bksp, 2),
+            (2, Bksp, 0),
+            (0, Bksp, 0),
+        ];
+        for (start, button, want) in cases {
+            assert_eq!(press(start, &button), want, "{start} {button:?}");
+        }
     }
 }
