@@ -33,24 +33,6 @@ fn parse_buttons(input: &str) -> Vec<Button> {
     input.split_whitespace().map(parse_button).collect()
 }
 
-fn reachable(buttons: &[Button], presses: usize) -> HashSet<u128> {
-    let mut seen = HashSet::from([0u128]);
-    let mut frontier = vec![0u128];
-    for _ in 0..presses {
-        let mut next = Vec::new();
-        for &value in &frontier {
-            for button in buttons {
-                let n = press(value, button);
-                if seen.insert(n) {
-                    next.push(n);
-                }
-            }
-        }
-        frontier = next;
-    }
-    seen
-}
-
 fn press(value: u128, button: &Button) -> u128 {
     match button {
         Button::Append(a) => format!("{value}{a}").parse().unwrap(),
@@ -75,22 +57,36 @@ fn press_capped(value: u128, button: &Button) -> u128 {
     }
 }
 
-fn all_reachable(buttons: &[Button]) -> HashSet<u128> {
+fn search(
+    buttons: &[Button],
+    max_presses: Option<usize>,
+    press_fn: fn(u128, &Button) -> u128,
+) -> HashSet<u128> {
     let mut seen = HashSet::from([0u128]);
     let mut frontier = vec![0u128];
-    while !frontier.is_empty() {
+    let mut presses = 0;
+    while !frontier.is_empty() && max_presses.is_none_or(|max| presses < max) {
         let mut next = Vec::new();
         for &value in &frontier {
             for button in buttons {
-                let n = press_capped(value, button);
+                let n = press_fn(value, button);
                 if seen.insert(n) {
                     next.push(n);
                 }
             }
         }
         frontier = next;
+        presses += 1;
     }
     seen
+}
+
+fn reachable(buttons: &[Button], presses: usize) -> HashSet<u128> {
+    search(buttons, Some(presses), press)
+}
+
+fn all_reachable(buttons: &[Button]) -> HashSet<u128> {
+    search(buttons, None, press_capped)
 }
 
 fn main() {
