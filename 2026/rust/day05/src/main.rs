@@ -10,6 +10,8 @@ enum Button {
     Bksp,
 }
 
+const MAX_DISPLAY: u128 = 9999;
+
 fn parse_button(token: &str) -> Button {
     let inner = token.trim_start_matches('[').trim_end_matches(']');
     if inner == "oct" {
@@ -61,6 +63,15 @@ fn press(value: u128, button: &Button) -> u128 {
             .unwrap(),
         Button::Oct => format!("{value:o}").parse().unwrap(),
         Button::Bksp => value / 10,
+    }
+}
+
+fn press_capped(value: u128, button: &Button) -> u128 {
+    let n = press(value, button);
+    if n > MAX_DISPLAY {
+        value
+    } else {
+        n
     }
 }
 
@@ -120,5 +131,11 @@ mod tests {
         let found = reachable(&buttons, 3);
         assert_eq!(found.len(), 22);
         assert_eq!(found.iter().sum::<u128>(), 4268);
+    }
+
+    #[test]
+    fn press_capped_examples() {
+        assert_eq!(press_capped(4096, &Button::Mul(2)), 8192);
+        assert_eq!(press_capped(8192, &Button::Mul(2)), 8192); // blocked
     }
 }
