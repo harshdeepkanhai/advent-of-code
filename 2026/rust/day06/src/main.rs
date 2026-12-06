@@ -96,7 +96,11 @@ fn place(pos: &HashMap<u32, Point>, anchors: [(u32, Point); 3], target: u32) -> 
 fn main() {
     let input = std::fs::read_to_string("input.txt").unwrap();
     let g = parse(&input);
+    let pos = grid_coords(&g);
+    let anchors = [(1, (47, 30)), (2, (29, 59)), (3, (56, 35))];
+    let (x, y) = place(&pos, anchors, 2026);
     println!("Part 1: {}", middle(&g));
+    println!("Part 2: {x},{y}");
 }
 
 #[cfg(test)]
