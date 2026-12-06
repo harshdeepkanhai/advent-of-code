@@ -45,7 +45,11 @@ fn middle(g: &Graph) -> u32 {
         .expect("no light is equally far from all corners")
 }
 
-fn main() {}
+fn main() {
+    let input = std::fs::read_to_string("input.txt").unwrap();
+    let g = parse(&input);
+    println!("Part 1: {}", middle(&g));
+}
 
 #[cfg(test)]
 mod tests {
