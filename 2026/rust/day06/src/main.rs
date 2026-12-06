@@ -16,6 +16,21 @@ fn parse(input: &str) -> Graph {
     g
 }
 
+fn distances(g: &Graph, start: u32) -> HashMap<u32, usize> {
+    let mut dist = HashMap::from([(start, 0)]);
+    let mut queue = VecDeque::from([start]);
+    while let Some(node) = queue.pop_front() {
+        let d = dist[&node];
+        for &next in &g[&node] {
+            if !dist.contains_key(&next) {
+                dist.insert(next, d + 1);
+                queue.push_back(next);
+            }
+        }
+    }
+    dist
+}
+
 fn main() {}
 
 #[cfg(test)]
@@ -31,5 +46,14 @@ mod tests {
         assert_eq!(g[&4].len(), 2); // corner
         assert_eq!(g[&9].len(), 3); // edge
         assert_eq!(g[&6].len(), 4); // middle
+    }
+
+    #[test]
+    fn steps_from_corner() {
+        let g = parse(EXAMPLE);
+        let d = distances(&g, 4);
+        assert_eq!(d[&4], 0);
+        assert_eq!(d[&6], 2);
+        assert_eq!(d[&7], 4); // opposite corner
     }
 }
