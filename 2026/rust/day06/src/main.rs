@@ -31,6 +31,20 @@ fn distances(g: &Graph, start: u32) -> HashMap<u32, usize> {
     dist
 }
 
+fn middle(g: &Graph) -> u32 {
+    let corners: Vec<u32> = g
+        .iter()
+        .filter(|(_, wires)| wires.len() == 2)
+        .map(|(&id, _)| id)
+        .collect();
+    assert_eq!(corners.len(), 4, "a square grid has 4 corners");
+
+    let from_corners: Vec<_> = corners.iter().map(|&c| distances(g, c)).collect();
+    *g.keys()
+        .find(|id| from_corners.iter().all(|d| d[*id] == from_corners[0][*id]))
+        .expect("no light is equally far from all corners")
+}
+
 fn main() {}
 
 #[cfg(test)]
@@ -55,5 +69,10 @@ mod tests {
         assert_eq!(d[&4], 0);
         assert_eq!(d[&6], 2);
         assert_eq!(d[&7], 4); // opposite corner
+    }
+
+    #[test]
+    fn example_middle() {
+        assert_eq!(middle(&parse(EXAMPLE)), 6);
     }
 }
