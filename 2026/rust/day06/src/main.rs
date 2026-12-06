@@ -1,6 +1,7 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 
 type Graph = HashMap<u32, HashSet<u32>>;
+type Point = (i64, i64);
 
 fn parse(input: &str) -> Graph {
     let mut g: Graph = HashMap::new();
@@ -45,6 +46,29 @@ fn middle(g: &Graph) -> u32 {
         .expect("no light is equally far from all corners")
 }
 
+fn grid_coords(g: &Graph) -> HashMap<u32, Point> {
+    let mut corners: Vec<u32> = g
+        .iter()
+        .filter(|(_, wires)| wires.len() == 2)
+        .map(|(&id, _)| id)
+        .collect();
+    corners.sort(); // deterministic choice of A and B
+
+    let a = corners[0];
+    let from_a = distances(g, a);
+    let side = corners[1..].iter().map(|c| from_a[c]).min().unwrap(); // n - 1
+    let b = *corners[1..].iter().find(|c| from_a[c] == side).unwrap();
+    let from_b = distances(g, b);
+
+    let side = side as i64;
+    g.keys()
+        .map(|&id| {
+            let (da, db) = (from_a[&id] as i64, from_b[&id] as i64);
+            (id, ((da + db - side) / 2, (da - db + side) / 2))
+        })
+        .collect()
+}
+
 fn main() {
     let input = std::fs::read_to_string("input.txt").unwrap();
     let g = parse(&input);
@@ -78,5 +102,19 @@ mod tests {
     #[test]
     fn example_middle() {
         assert_eq!(middle(&parse(EXAMPLE)), 6);
+    }
+
+    #[test]
+    fn unfold_example() {
+        let g = parse(EXAMPLE);
+        let pos = grid_coords(&g);
+        assert_eq!(pos[&6], (1, 1)); // middle is (1,1) whichever corner is A
+        for (id, wires) in &g {
+            for other in wires {
+                let (r1, c1) = pos[id];
+                let (r2, c2) = pos[other];
+                assert_eq!((r1 - r2).abs() + (c1 - c2).abs(), 1, "{id}-{other}");
+            }
+        }
     }
 }
