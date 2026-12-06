@@ -69,6 +69,30 @@ fn grid_coords(g: &Graph) -> HashMap<u32, Point> {
         .collect()
 }
 
+fn place(pos: &HashMap<u32, Point>, anchors: [(u32, Point); 3], target: u32) -> Point {
+    let [(id1, p1), (id2, p2), (id3, p3)] = anchors;
+    let (r1, c1) = pos[&id1];
+    let (r2, c2) = pos[&id2];
+    let (r3, c3) = pos[&id3];
+
+    // grid steps from light 1 to lights 2 and 3
+    let (a, b) = (r2 - r1, c2 - c1);
+    let (c, d) = (r3 - r1, c3 - c1);
+    // real world steps from light 1 to lights 2 and 3
+    let e = (p2.0 - p1.0, p2.1 - p1.1);
+    let f = (p3.0 - p1.0, p3.1 - p1.1);
+
+    // solve: a·u + b·v = e  and  c·u + d·v = f
+    let det = a * d - b * c;
+    assert!(det != 0, "anchors lie on one line");
+    let u = ((d * e.0 - b * f.0) / det, (d * e.1 - b * f.1) / det);
+    let v = ((a * f.0 - c * e.0) / det, (a * f.1 - c * e.1) / det);
+
+    let (r, col) = pos[&target];
+    let (dr, dc) = (r - r1, col - c1);
+    (p1.0 + dr * u.0 + dc * v.0, p1.1 + dr * u.1 + dc * v.1)
+}
+
 fn main() {
     let input = std::fs::read_to_string("input.txt").unwrap();
     let g = parse(&input);
@@ -116,5 +140,12 @@ mod tests {
                 assert_eq!((r1 - r2).abs() + (c1 - c2).abs(), 1, "{id}-{other}");
             }
         }
+    }
+
+    #[test]
+    fn place_example() {
+        let pos = grid_coords(&parse(EXAMPLE));
+        let anchors = [(1, (11, 20)), (2, (10, 22)), (3, (12, 20))];
+        assert_eq!(place(&pos, anchors, 7), (12, 22));
     }
 }
