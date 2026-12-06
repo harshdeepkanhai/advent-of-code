@@ -74,6 +74,7 @@ in the day folder.
 | 03 | Foggy Forest | ⭐⭐ | ✅ | ⏳ | ⏳ | ⏳ | ⏳ |
 | 04 | Perilous Pier | ⭐⭐ | ✅ | ⏳ | ⏳ | ⏳ | ⏳ |
 | 05 | Rhythmic Factory | ⭐⭐ | ✅ | ⏳ | ⏳ | ⏳ | ⏳ |
+| 06 | Obscured Airfield | ⭐⭐ | ✅ | ⏳ | ⏳ | ⏳ | ⏳ |
 
 ## Commit conventions
 
