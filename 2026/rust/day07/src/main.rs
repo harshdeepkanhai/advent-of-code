@@ -59,6 +59,40 @@ fn locate(name: &str, rules: &HashMap<String, Rule>, known: &mut HashMap<String,
     p
 }
 
+fn try_locate(
+    name: &str,
+    rules: &HashMap<String, Rule>,
+    known: &mut HashMap<String, Option<Point>>,
+) -> Option<Point> {
+    if let Some(&p) = known.get(name) {
+        return p;
+    }
+    known.insert(name.to_string(), None); // mark "in progress": a loop back here gets None
+    let p = match rules.get(name) {
+        None => None, // undefined name
+        Some(Rule::At(p)) => Some(*p),
+        Some(Rule::Offset((dx, dy), from)) => {
+            try_locate(from, rules, known).map(|(x, y)| (x + dx, y + dy))
+        }
+        Some(Rule::Between(a, b)) => {
+            match (try_locate(a, rules, known), try_locate(b, rules, known)) {
+                (Some((ax, ay)), Some((bx, by))) => Some(((ax + bx) / 2, (ay + by) / 2)),
+                _ => None,
+            }
+        }
+    };
+    known.insert(name.to_string(), p);
+    p
+}
+
+fn all_points(rules: &HashMap<String, Rule>) -> HashMap<String, Point> {
+    let mut known = HashMap::new();
+    rules
+        .keys()
+        .filter_map(|name| try_locate(name, rules, &mut known).map(|p| (name.clone(), p)))
+        .collect()
+}
+
 fn main() {
     let input = std::fs::read_to_string("input.txt").unwrap();
     let rules = parse(&input);
@@ -105,5 +139,12 @@ D is between E and B
         let mut known = HashMap::new();
         assert_eq!(locate("SHOVEL", &rules, &mut known), (10185, 13797));
         assert!(!known.contains_key("G")); // never touched the trap 🫥
+    }
+
+    #[test]
+    fn all_points_skips_broken() {
+        let pts = all_points(&parse(EXAMPLE));
+        assert_eq!(pts["SHOVEL"], (10185, 13797));
+        assert!(!pts.contains_key("G")); // H doesn't exist
     }
 }
