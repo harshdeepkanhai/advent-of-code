@@ -59,7 +59,13 @@ fn locate(name: &str, rules: &HashMap<String, Rule>, known: &mut HashMap<String,
     p
 }
 
-fn main() {}
+fn main() {
+    let input = std::fs::read_to_string("input.txt").unwrap();
+    let rules = parse(&input);
+    let mut known = HashMap::new();
+    let (x, y) = locate("SHOVEL", &rules, &mut known);
+    println!("Part 1: {x},{y}");
+}
 
 #[cfg(test)]
 mod tests {
@@ -91,5 +97,13 @@ D is between E and B
         assert_eq!(locate("B", &rules, &mut known), (10623, 13546));
         assert_eq!(locate("D", &rules, &mut known), (10501, 13717));
         assert_eq!(locate("C", &rules, &mut known), (10410, 13777));
+    }
+
+    #[test]
+    fn shovel_example() {
+        let rules = parse(EXAMPLE);
+        let mut known = HashMap::new();
+        assert_eq!(locate("SHOVEL", &rules, &mut known), (10185, 13797));
+        assert!(!known.contains_key("G")); // never touched the trap 🫥
     }
 }
