@@ -1,19 +1,35 @@
+//! Day 7: Lava Flows.
+//!
+//! Each clue relates named 2D locations. A name may have several clues, and
+//! clues can be read in either direction, so the whole input is treated as a
+//! system of linear equations on each axis.
+
 use std::collections::HashMap;
 
 type Point = (i64, i64);
 
+/// One linear equation on one axis: `Σ coef · unknown = rhs`.
+/// Unknowns are column numbers.
+type Equation = (Vec<(usize, i128)>, i128);
+
+/// One clue about a location.
 #[derive(Debug, Clone, PartialEq)]
 enum Rule {
+    /// `N is at x,y`
     At(Point),
+    /// `N is dx,dy from F`
     Offset(Point, String),
+    /// `N is between A and B`
     Between(String, String),
 }
 
+/// Parses `"x,y"`; a leading `+` or `-` is allowed on each number.
 fn parse_pair(s: &str) -> Point {
     let (x, y) = s.split_once(',').unwrap();
     (x.trim().parse().unwrap(), y.trim().parse().unwrap())
 }
 
+/// Parses one clue, e.g. `B is +17,-161 from A`.
 fn parse_line(line: &str) -> (String, Rule) {
     let (name, rest) = line.split_once(" is ").unwrap();
     let rule = if let Some(p) = rest.strip_prefix("at ") {
@@ -28,7 +44,7 @@ fn parse_line(line: &str) -> (String, Rule) {
     (name.to_string(), rule)
 }
 
-/// Every clue, in order. A name may appear on several lines.
+/// Parses every clue in order. Repeated names are kept, never overwritten.
 fn parse(input: &str) -> Vec<(String, Rule)> {
     input
         .lines()
@@ -38,7 +54,10 @@ fn parse(input: &str) -> Vec<(String, Rule)> {
         .collect()
 }
 
-/// Record a new fact, or check it agrees with what we already know.
+/// Records `p` as the position of `name`.
+///
+/// Returns `true` if this is new information. If `name` was already known
+/// with a different position, `conflicts` is incremented instead.
 fn learn(known: &mut HashMap<String, Point>, name: &str, p: Point, conflicts: &mut usize) -> bool {
     match known.get(name) {
         Some(&old) => {
@@ -54,12 +73,19 @@ fn learn(known: &mut HashMap<String, Point>, name: &str, p: Point, conflicts: &m
     }
 }
 
+/// The point halfway between `p` and `q`, or `None` if it isn't on whole coordinates.
 fn midpoint(p: Point, q: Point) -> Option<Point> {
     let (sx, sy) = (p.0 + q.0, p.1 + q.1);
     (sx % 2 == 0 && sy % 2 == 0).then_some((sx / 2, sy / 2))
 }
 
-/// Sweep all clues, learning in both directions, until nothing new appears.
+/// Learns positions by sweeping all clues until a full sweep learns nothing.
+///
+/// Clues are used in both directions: an offset can recover its source, and a
+/// midpoint can recover a missing endpoint. Only clues with a single unknown
+/// fire; see [`solve_axis`] for clues that only work together.
+///
+/// Returns the known positions and the number of conflicting clues.
 fn solve(lines: &[(String, Rule)]) -> (HashMap<String, Point>, usize) {
     let mut known: HashMap<String, Point> = HashMap::new();
     loop {
@@ -101,6 +127,11 @@ fn solve(lines: &[(String, Rule)]) -> (HashMap<String, Point>, usize) {
     }
 }
 
+/// One coordinate of a point: `axis` 0 is x, 1 is y.
+fn coord(p: Point, axis: usize) -> i128 {
+    (if axis == 0 { p.0 } else { p.1 }) as i128
+}
+
 fn gcd(a: i128, b: i128) -> i128 {
     if b == 0 {
         a.abs()
@@ -109,6 +140,7 @@ fn gcd(a: i128, b: i128) -> i128 {
     }
 }
 
+/// Divides a row by the gcd of its entries, keeping numbers small during elimination.
 fn normalize(row: &mut [i128]) {
     let g = row.iter().fold(0, |g, &v| gcd(g, v));
     if g > 1 {
@@ -116,131 +148,158 @@ fn normalize(row: &mut [i128]) {
     }
 }
 
-/// Solve the clues as a linear system on one axis (0 = x, 1 = y).
-/// Returns the target's value if the system pins it down exactly.
-fn solve_axis(
-    lines: &[(String, Rule)],
+/// Gives every name that isn't in `known` its own column number.
+fn unknown_columns<'a>(
+    lines: &'a [(String, Rule)],
     known: &HashMap<String, Point>,
-    target: &str,
-    axis: usize,
-) -> Option<i64> {
-    let coord = |p: &Point| if axis == 0 { p.0 } else { p.1 } as i128;
-
-    // 1. Number the unknown names.
-    let mut index: HashMap<&str, usize> = HashMap::new();
+) -> HashMap<&'a str, usize> {
+    let mut index = HashMap::new();
     for (name, rule) in lines {
-        let refs: Vec<&str> = match rule {
-            Rule::At(_) => vec![name.as_str()],
-            Rule::Offset(_, f) => vec![name.as_str(), f.as_str()],
-            Rule::Between(a, b) => vec![name.as_str(), a.as_str(), b.as_str()],
+        let names: Vec<&str> = match rule {
+            Rule::At(_) => vec![name],
+            Rule::Offset(_, from) => vec![name, from],
+            Rule::Between(a, b) => vec![name, a, b],
         };
-        for n in refs {
+        for n in names {
             if !known.contains_key(n) && !index.contains_key(n) {
                 let next = index.len();
                 index.insert(n, next);
             }
         }
     }
-    let &t = index.get(target)?;
+    index
+}
 
-    // 2. Each clue becomes: sum(coef * unknown) = rhs. Known names move to the rhs.
-    let mut eqs: Vec<(Vec<(usize, i128)>, i128)> = Vec::new();
-    for (name, rule) in lines {
-        let mut terms: Vec<(&str, i128)> = vec![];
-        let mut rhs: i128 = 0;
-        match rule {
-            Rule::At(p) => {
-                terms.push((name, 1));
-                rhs = coord(p);
+/// Turns each clue into an [`Equation`] on one axis.
+///
+/// | Clue | Equation |
+/// |---|---|
+/// | `N is at p` | `N = p` |
+/// | `N is d from F` | `N − F = d` |
+/// | `N is between A and B` | `2N − A − B = 0` |
+///
+/// Known names are moved to the right-hand side. Clues with no unknowns are dropped.
+fn equations(
+    lines: &[(String, Rule)],
+    known: &HashMap<String, Point>,
+    index: &HashMap<&str, usize>,
+    axis: usize,
+) -> Vec<Equation> {
+    lines
+        .iter()
+        .filter_map(|(name, rule)| {
+            let (terms, mut rhs): (Vec<(&str, i128)>, i128) = match rule {
+                Rule::At(p) => (vec![(name, 1)], coord(*p, axis)),
+                Rule::Offset(d, from) => (vec![(name, 1), (from, -1)], coord(*d, axis)),
+                Rule::Between(a, b) => (vec![(name, 2), (a, -1), (b, -1)], 0),
+            };
+            let mut unknown = vec![];
+            for (n, c) in terms {
+                match known.get(n) {
+                    Some(&p) => rhs -= c * coord(p, axis),
+                    None => unknown.push((index[n], c)),
+                }
             }
-            Rule::Offset(d, f) => {
-                terms.push((name, 1));
-                terms.push((f, -1));
-                rhs = coord(d);
-            }
-            Rule::Between(a, b) => {
-                terms.push((name, 2));
-                terms.push((a, -1));
-                terms.push((b, -1));
-            }
-        }
-        let mut sparse = vec![];
-        for (n, c) in terms {
-            match known.get(n) {
-                Some(p) => rhs -= c * coord(p),
-                None => sparse.push((index[n], c)),
-            }
-        }
-        if !sparse.is_empty() {
-            eqs.push((sparse, rhs));
-        }
-    }
+            (!unknown.is_empty()).then_some((unknown, rhs))
+        })
+        .collect()
+}
 
-    // 3. Keep only the equations connected to the target (union-find).
-    let mut parent: Vec<usize> = (0..index.len()).collect();
-    fn find(p: &mut Vec<usize>, x: usize) -> usize {
-        if p[x] != x {
-            let r = find(p, p[x]);
-            p[x] = r;
-        }
-        p[x]
+/// Union-find lookup with path compression.
+fn root(parent: &mut [usize], x: usize) -> usize {
+    if parent[x] != x {
+        let r = root(parent, parent[x]);
+        parent[x] = r;
     }
-    for (sparse, _) in &eqs {
-        for w in sparse.windows(2) {
-            let (a, b) = (find(&mut parent, w[0].0), find(&mut parent, w[1].0));
+    parent[x]
+}
+
+/// Keeps only the equations connected to `target`, as dense rows.
+///
+/// Columns are renumbered `0..n` for the connected unknowns; column `n` holds
+/// the right-hand side. Returns the rows and `target`'s new column.
+fn component_rows(eqs: &[Equation], unknowns: usize, target: usize) -> (Vec<Vec<i128>>, usize) {
+    let mut parent: Vec<usize> = (0..unknowns).collect();
+    for (terms, _) in eqs {
+        for pair in terms.windows(2) {
+            let (a, b) = (root(&mut parent, pair[0].0), root(&mut parent, pair[1].0));
             parent[a] = b;
         }
     }
-    let root = find(&mut parent, t);
-    let mut cols: Vec<usize> = (0..index.len())
-        .filter(|&v| find(&mut parent, v) == root)
+    let group = root(&mut parent, target);
+    let cols: Vec<usize> = (0..unknowns)
+        .filter(|&v| root(&mut parent, v) == group)
         .collect();
-    cols.sort();
     let col_of: HashMap<usize, usize> = cols.iter().enumerate().map(|(i, &v)| (v, i)).collect();
     let n = cols.len();
 
-    let mut rows: Vec<Vec<i128>> = eqs
+    let rows = eqs
         .iter()
-        .filter(|(s, _)| col_of.contains_key(&s[0].0))
-        .map(|(s, rhs)| {
-            let mut row = vec![0i128; n + 1];
-            for &(v, c) in s {
+        .filter(|(terms, _)| col_of.contains_key(&terms[0].0))
+        .map(|(terms, rhs)| {
+            let mut row = vec![0; n + 1];
+            for &(v, c) in terms {
                 row[col_of[&v]] += c;
             }
             row[n] = *rhs;
             row
         })
         .collect();
+    (rows, col_of[&target])
+}
 
-    // 4. Gauss-Jordan elimination with exact integers.
-    let mut pivot_row = 0;
+/// Gauss-Jordan elimination with exact integer arithmetic (no fractions, no floats).
+///
+/// Returns, for each column, the row that holds its pivot (or `None` for a free column).
+fn eliminate(rows: &mut [Vec<i128>]) -> Vec<Option<usize>> {
+    let n = rows.first().map_or(0, |r| r.len() - 1);
     let mut pivot_of = vec![None; n];
+    let mut next = 0;
     for col in 0..n {
-        let Some(r) = (pivot_row..rows.len()).find(|&r| rows[r][col] != 0) else {
+        let Some(r) = (next..rows.len()).find(|&r| rows[r][col] != 0) else {
             continue;
         };
-        rows.swap(pivot_row, r);
-        let pr = rows[pivot_row].clone();
+        rows.swap(next, r);
+        let pivot = rows[next].clone();
         for (i, row) in rows.iter_mut().enumerate() {
-            if i != pivot_row && row[col] != 0 {
+            if i != next && row[col] != 0 {
                 let c = row[col];
-                for k in 0..=n {
-                    row[k] = row[k] * pr[col] - pr[k] * c;
+                for (v, p) in row.iter_mut().zip(&pivot) {
+                    *v = *v * pivot[col] - p * c;
                 }
                 normalize(row);
             }
         }
-        pivot_of[col] = Some(pivot_row);
-        pivot_row += 1;
+        pivot_of[col] = Some(next);
+        next += 1;
     }
+    pivot_of
+}
 
-    // 5. The target is pinned down only if its row has no free variables left.
-    let tc = col_of[&t];
-    let row = &rows[pivot_of[tc]?];
-    if (0..n).any(|k| k != tc && row[k] != 0) {
+/// Solves for `target` on one axis by treating all clues as a linear system.
+///
+/// This catches clues that only determine positions *together*, which
+/// [`solve`] can't. Returns `None` if `target` is already known, never
+/// mentioned, or not uniquely determined.
+fn solve_axis(
+    lines: &[(String, Rule)],
+    known: &HashMap<String, Point>,
+    target: &str,
+    axis: usize,
+) -> Option<i64> {
+    let index = unknown_columns(lines, known);
+    let &t = index.get(target)?;
+    let eqs = equations(lines, known, &index, axis);
+    let (mut rows, tc) = component_rows(&eqs, index.len(), t);
+    let pivots = eliminate(&mut rows);
+
+    let row = &rows[pivots.get(tc).copied().flatten()?];
+    let rhs = row.len() - 1;
+    // Any other non-zero entry is a free variable, so the target isn't pinned down.
+    if (0..rhs).any(|k| k != tc && row[k] != 0) {
         return None;
     }
-    (row[n] % row[tc] == 0).then(|| (row[n] / row[tc]) as i64)
+    (row[rhs] % row[tc] == 0).then(|| (row[rhs] / row[tc]) as i64)
 }
 
 fn main() {
@@ -291,7 +350,7 @@ D is between E and B
         );
 
         let dupes = parse("A is at 1,1\nA is +0,+0 from B\n");
-        assert_eq!(dupes.len(), 2); // nothing overwritten
+        assert_eq!(dupes.len(), 2);
     }
 
     #[test]
@@ -301,7 +360,7 @@ D is between E and B
         assert_eq!(known["D"], (10501, 13717));
         assert_eq!(known["C"], (10410, 13777));
         assert_eq!(known["SHOVEL"], (10185, 13797));
-        assert!(!known.contains_key("G")); // H is never defined
+        assert!(!known.contains_key("G"));
         assert_eq!(conflicts, 0);
     }
 
@@ -310,18 +369,18 @@ D is between E and B
         let input =
             "M is at 10,10\nM is +3,+4 from Q\nZ is at 5,5\nA is at 0,0\nZ is between A and B\n";
         let (known, conflicts) = solve(&parse(input));
-        assert_eq!(known["Q"], (7, 6)); // offset solved backwards
-        assert_eq!(known["B"], (10, 10)); // between solved for an endpoint
+        assert_eq!(known["Q"], (7, 6));
+        assert_eq!(known["B"], (10, 10));
         assert_eq!(conflicts, 0);
     }
 
     #[test]
     fn solves_joint_system() {
         let input = "P is at 10,10\nQ is at 20,20\nR is at 15,15\n\
-                 P is between A and B\nQ is between A and C\nR is between B and C\n";
+                     P is between A and B\nQ is between A and C\nR is between B and C\n";
         let lines = parse(input);
         let (known, _) = solve(&lines);
-        assert!(!known.contains_key("A")); // propagation alone is stuck
+        assert!(!known.contains_key("A"));
         assert_eq!(solve_axis(&lines, &known, "A", 0), Some(15));
         assert_eq!(solve_axis(&lines, &known, "B", 1), Some(5));
         assert_eq!(solve_axis(&lines, &known, "C", 0), Some(25));
