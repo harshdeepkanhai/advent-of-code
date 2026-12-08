@@ -93,10 +93,19 @@ fn letter_at(seed: &[u8], mut i: u64) -> u8 {
     seed[i as usize]
 }
 
+/// Reads the password after shifting its start by `offset`, without building the string.
+fn far_password(p: &Params, offset: u64) -> String {
+    let first = (p.start - 1) as u64 + offset;
+    (0..p.len as u64)
+        .map(|t| letter_at(p.seed.as_bytes(), first + t) as char)
+        .collect()
+}
+
 fn main() {
     let input = std::fs::read_to_string("input.txt").unwrap();
     let params = parse(&input);
     println!("Part 1: {}", password(&params));
+    println!("Part 2: {}", far_password(&params, 100_000_000_000_000));
 }
 
 #[cfg(test)]
@@ -158,5 +167,13 @@ mod tests {
         for (i, &want) in s.iter().enumerate() {
             assert_eq!(letter_at(seed, i as u64), want, "index {i}");
         }
+    }
+
+    #[test]
+    fn example_far_password() {
+        assert_eq!(
+            far_password(&parse(EXAMPLE), 100_000_000_000_000),
+            "edebcaac"
+        );
     }
 }
