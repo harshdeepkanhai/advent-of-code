@@ -57,7 +57,11 @@ fn password(p: &Params) -> String {
     String::from_utf8(s[p.start - 1..end].to_vec()).unwrap()
 }
 
-fn main() {}
+fn main() {
+    let input = std::fs::read_to_string("input.txt").unwrap();
+    let params = parse(&input);
+    println!("Part 1: {}", password(&params));
+}
 
 #[cfg(test)]
 mod tests {
