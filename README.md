@@ -76,6 +76,7 @@ in the day folder.
 | 05 | Rhythmic Factory | ⭐⭐ | ✅ | ⏳ | ⏳ | ⏳ | ⏳ |
 | 06 | Obscured Airfield | ⭐⭐ | ✅ | ⏳ | ⏳ | ⏳ | ⏳ |
 | 07 | Lava Flows | ⭐⭐ | ✅ | ⏳ | ⏳ | ⏳ | ⏳ |
+| 08 | Word Pass | ⭐⭐ | ✅ | ⏳ | ⏳ | ⏳ | ⏳ |
 
 ## Commit conventions
 
