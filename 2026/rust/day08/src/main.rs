@@ -45,6 +45,18 @@ fn step(s: &mut Vec<u8>, n: usize) {
     s[old_len..].reverse();
 }
 
+/// Grows the seed just until it contains the password, then reads it.
+fn password(p: &Params) -> String {
+    let end = p.start - 1 + p.len;
+    let mut s = p.seed.as_bytes().to_vec();
+    let mut n = 1;
+    while s.len() < end {
+        step(&mut s, n);
+        n += 1;
+    }
+    String::from_utf8(s[p.start - 1..end].to_vec()).unwrap()
+}
+
 fn main() {}
 
 #[cfg(test)]
@@ -80,5 +92,10 @@ mod tests {
             s,
             b"abcdeacbedccaedebcaecdebcaaccdebcdeaccdebbedeaccdeacbedeaccdceacbedeacc".to_vec()
         );
+    }
+
+    #[test]
+    fn example_password() {
+        assert_eq!(password(&parse(EXAMPLE)), "dceacbed");
     }
 }
