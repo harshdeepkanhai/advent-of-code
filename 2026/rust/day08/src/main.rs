@@ -35,6 +35,16 @@ fn parse(input: &str) -> Params {
     params
 }
 
+/// Performs step `n` (1-based): copies the `n` letters starting at the
+/// `n`th letter, reversed, onto the end.
+///
+/// Panics if the string is shorter than `2n − 1` letters.
+fn step(s: &mut Vec<u8>, n: usize) {
+    let old_len = s.len();
+    s.extend_from_within(n - 1..2 * n - 1);
+    s[old_len..].reverse();
+}
+
 fn main() {}
 
 #[cfg(test)]
@@ -52,6 +62,23 @@ mod tests {
                 start: 60,
                 len: 8
             }
+        );
+    }
+
+    #[test]
+    fn steps_match_example() {
+        let mut s = b"abcde".to_vec();
+        for n in 1..=3 {
+            step(&mut s, n);
+        }
+        assert_eq!(s, b"abcdeacbedc");
+
+        for n in 4..=11 {
+            step(&mut s, n);
+        }
+        assert_eq!(
+            s,
+            b"abcdeacbedccaedebcaecdebcaaccdebcdeaccdebbedeaccdeacbedeaccdceacbedeacc".to_vec()
         );
     }
 }
