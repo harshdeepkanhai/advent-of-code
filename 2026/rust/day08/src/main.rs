@@ -57,6 +57,30 @@ fn password(p: &Params) -> String {
     String::from_utf8(s[p.start - 1..end].to_vec()).unwrap()
 }
 
+/// Length of the string after `k` steps.
+fn len_after(seed_len: u64, k: u64) -> u64 {
+    seed_len + k * (k + 1) / 2
+}
+
+/// The step that wrote 0-based index `i` (requires `i >= seed_len`):
+/// the smallest `k` with `len_after(seed_len, k) > i`.
+fn step_writing(seed_len: u64, i: u64) -> u64 {
+    let mut hi = 1;
+    while len_after(seed_len, hi) <= i {
+        hi *= 2;
+    }
+    let mut lo = 1;
+    while lo < hi {
+        let mid = (lo + hi) / 2;
+        if len_after(seed_len, mid) > i {
+            hi = mid;
+        } else {
+            lo = mid + 1;
+        }
+    }
+    lo
+}
+
 fn main() {
     let input = std::fs::read_to_string("input.txt").unwrap();
     let params = parse(&input);
@@ -101,5 +125,14 @@ mod tests {
     #[test]
     fn example_password() {
         assert_eq!(password(&parse(EXAMPLE)), "dceacbed");
+    }
+
+    #[test]
+    fn which_step_wrote() {
+        assert_eq!(step_writing(5, 5), 1); // the 'a' added by step 1
+        assert_eq!(step_writing(5, 6), 2);
+        assert_eq!(step_writing(5, 7), 2);
+        assert_eq!(step_writing(5, 8), 3);
+        assert_eq!(step_writing(5, 70), 11); // last letter of the example
     }
 }
