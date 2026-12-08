@@ -81,6 +81,18 @@ fn step_writing(seed_len: u64, i: u64) -> u64 {
     lo
 }
 
+/// The letter at 0-based index `i` of the grown string, found by tracing
+/// copies back to the seed instead of building the string.
+fn letter_at(seed: &[u8], mut i: u64) -> u8 {
+    let seed_len = seed.len() as u64;
+    while i >= seed_len {
+        let k = step_writing(seed_len, i);
+        let j = i - len_after(seed_len, k - 1);
+        i = 2 * k - 2 - j;
+    }
+    seed[i as usize]
+}
+
 fn main() {
     let input = std::fs::read_to_string("input.txt").unwrap();
     let params = parse(&input);
@@ -134,5 +146,17 @@ mod tests {
         assert_eq!(step_writing(5, 7), 2);
         assert_eq!(step_writing(5, 8), 3);
         assert_eq!(step_writing(5, 70), 11); // last letter of the example
+    }
+
+    #[test]
+    fn tracing_matches_simulation() {
+        let seed = b"abcde";
+        let mut s = seed.to_vec();
+        for n in 1..=40 {
+            step(&mut s, n);
+        }
+        for (i, &want) in s.iter().enumerate() {
+            assert_eq!(letter_at(seed, i as u64), want, "index {i}");
+        }
     }
 }
