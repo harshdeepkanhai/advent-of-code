@@ -3,6 +3,41 @@
 //! Damaged traces are deduced by constraint propagation: two neighboring
 //! tiles must agree on whether the wire between them exists.
 
+/// State of a possible wire between two neighboring tiles.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Wire {
+    Unknown,
+    On,
+    Off,
+}
+
+/// The board as a graph: one node per tile, one edge per pair of
+/// neighboring non-obstruction tiles. Tile index is `r * cols + c`.
+struct Graph {
+    cols: usize,
+    /// Every possible wire, as its two tile indices.
+    edges: Vec<(usize, usize)>,
+    /// For each tile, the wires touching it.
+    touching: Vec<Vec<usize>>,
+    /// Tiles that must be on the loop (every non-obstruction tile).
+    tiles: Vec<usize>,
+}
+
+impl Graph {
+    /// The direction bit pointing from tile `t` along wire `e`.
+    fn direction(&self, t: usize, e: usize) -> u8 {
+        let (a, b) = self.edges[e];
+        let other = if a == t { b } else { a };
+        let same_row = other / self.cols == t / self.cols;
+        match (same_row, other > t) {
+            (true, true) => E,
+            (true, false) => W,
+            (false, true) => S,
+            (false, false) => N,
+        }
+    }
+}
+
 /// Connection directions as bits.
 const N: u8 = 1;
 const E: u8 = 2;
@@ -132,6 +167,58 @@ fn print_time(board: &Board) -> u64 {
     total
 }
 
+/// Builds the wire graph. Known traces fix their wires on or off.
+///
+/// Panics if two known traces disagree about a shared wire.
+fn build(board: &Board) -> (Graph, Vec<Wire>) {
+    let (rows, cols) = (board.len(), board[0].len());
+    let open = |r: usize, c: usize| board[r][c].is_some();
+    let mut edges = vec![];
+    let mut touching = vec![vec![]; rows * cols];
+    let mut tiles = vec![];
+    for r in 0..rows {
+        for c in 0..cols {
+            if !open(r, c) {
+                continue;
+            }
+            tiles.push(r * cols + c);
+            for (nr, nc) in [(r, c + 1), (r + 1, c)] {
+                if nr < rows && nc < cols && open(nr, nc) {
+                    let id = edges.len();
+                    edges.push((r * cols + c, nr * cols + nc));
+                    touching[r * cols + c].push(id);
+                    touching[nr * cols + nc].push(id);
+                }
+            }
+        }
+    }
+    let g = Graph {
+        cols,
+        edges,
+        touching,
+        tiles,
+    };
+
+    let mut wires = vec![Wire::Unknown; g.edges.len()];
+    for &t in &g.tiles {
+        if let Some([m]) = board[t / cols][t % cols].as_deref() {
+            for &e in &g.touching[t] {
+                let want = if (m & g.direction(t, e)) != 0 {
+                    Wire::On
+                } else {
+                    Wire::Off
+                };
+                assert!(
+                    wires[e] == Wire::Unknown || wires[e] == want,
+                    "known traces disagree"
+                );
+                wires[e] = want;
+            }
+        }
+    }
+    (g, wires)
+}
+
 fn main() {
     let input = std::fs::read_to_string("input.txt").unwrap();
     let mut board = parse(&input);
@@ -180,5 +267,13 @@ mod tests {
             deduce(&mut b);
             assert_eq!(print_time(&b), want);
         }
+    }
+
+    #[test]
+    fn tiny_board_wires() {
+        let (g, wires) = build(&parse(TINY));
+        assert_eq!(g.tiles.len(), 8); // 9 tiles minus the #
+        assert_eq!(g.edges.len(), 8); // a ring of 8 wires
+        assert!(wires.iter().all(|&w| w == Wire::On));
     }
 }
