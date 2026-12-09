@@ -364,7 +364,9 @@ fn main() {
     let input = std::fs::read_to_string("input.txt").unwrap();
     let mut board = parse(&input);
     deduce(&mut board);
+    let fixed = repair(&parse(&input));
     println!("Part 1: {}", print_time(&board));
+    println!("Part 2: {}", print_time(&fixed));
 }
 
 #[cfg(test)]
