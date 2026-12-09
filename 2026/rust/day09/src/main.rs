@@ -219,6 +219,90 @@ fn build(board: &Board) -> (Graph, Vec<Wire>) {
     (g, wires)
 }
 
+/// Union-find lookup with path compression.
+fn root(parent: &mut [usize], x: usize) -> usize {
+    if parent[x] != x {
+        let r = root(parent, parent[x]);
+        parent[x] = r;
+    }
+    parent[x]
+}
+
+/// Enforces "one single loop".
+///
+/// A closed loop that misses some tiles is a contradiction. An unknown wire
+/// joining two tiles of the same path is cut, unless that path already covers
+/// every tile, in which case it is the wire that closes the loop.
+///
+/// Returns `None` on contradiction, otherwise whether any wire changed.
+fn close_loops(g: &Graph, wires: &mut [Wire]) -> Option<bool> {
+    let n = g.touching.len();
+    let mut parent: Vec<usize> = (0..n).collect();
+    let mut size = vec![1usize; n];
+    for (e, &(a, b)) in g.edges.iter().enumerate() {
+        if wires[e] != Wire::On {
+            continue;
+        }
+        let (ra, rb) = (root(&mut parent, a), root(&mut parent, b));
+        if ra == rb {
+            if size[ra] < g.tiles.len() {
+                return None;
+            }
+        } else {
+            parent[ra] = rb;
+            size[rb] += size[ra];
+        }
+    }
+    let mut changed = false;
+    for (e, &(a, b)) in g.edges.iter().enumerate() {
+        if wires[e] != Wire::Unknown {
+            continue;
+        }
+        let (ra, rb) = (root(&mut parent, a), root(&mut parent, b));
+        if ra == rb {
+            wires[e] = if size[ra] == g.tiles.len() {
+                Wire::On
+            } else {
+                Wire::Off
+            };
+            changed = true;
+        }
+    }
+    Some(changed)
+}
+
+/// Applies the wire-count rules and the single-loop rule until nothing changes.
+///
+/// Returns `false` if the wires can't form a valid loop.
+fn propagate(g: &Graph, wires: &mut [Wire]) -> bool {
+    loop {
+        let mut changed = false;
+        for &t in &g.tiles {
+            let count = |w| g.touching[t].iter().filter(|&&e| wires[e] == w).count();
+            let (on, unknown) = (count(Wire::On), count(Wire::Unknown));
+            if on > 2 || on + unknown < 2 {
+                return false;
+            }
+            if unknown > 0 && (on == 2 || on + unknown == 2) {
+                let fill = if on == 2 { Wire::Off } else { Wire::On };
+                for &e in &g.touching[t] {
+                    if wires[e] == Wire::Unknown {
+                        wires[e] = fill;
+                    }
+                }
+                changed = true;
+            }
+        }
+        match close_loops(g, wires) {
+            None => return false,
+            Some(c) => changed |= c,
+        }
+        if !changed {
+            return true;
+        }
+    }
+}
+
 fn main() {
     let input = std::fs::read_to_string("input.txt").unwrap();
     let mut board = parse(&input);
