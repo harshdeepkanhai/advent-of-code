@@ -42,6 +42,80 @@ fn parse(input: &str) -> Board {
         .collect()
 }
 
+/// For each direction: its bit, the row/col step to the neighbor, and the opposite bit.
+const DIRS: [(u8, isize, isize, u8); 4] =
+    [(N, -1, 0, S), (E, 0, 1, W), (S, 1, 0, N), (W, 0, -1, E)];
+
+/// Whether the tile at `(r, c)` could connect toward `dir`, and whether it could not.
+/// Obstructions and positions off the board never connect.
+fn options(board: &Board, r: isize, c: isize, dir: u8) -> (bool, bool) {
+    if r < 0 || c < 0 {
+        return (false, true);
+    }
+    match board.get(r as usize).and_then(|row| row.get(c as usize)) {
+        Some(Some(shapes)) => (
+            shapes.iter().any(|&m| (m & dir) != 0),
+            shapes.iter().any(|&m| (m & dir) == 0),
+        ),
+        _ => (false, true),
+    }
+}
+
+/// Removes shapes that can't agree with their neighbors, until nothing changes.
+///
+/// Panics if a tile runs out of possible shapes (contradictory sketch).
+fn deduce(board: &mut Board) {
+    loop {
+        let mut changed = false;
+        for r in 0..board.len() {
+            for c in 0..board[r].len() {
+                let Some(shapes) = &board[r][c] else { continue };
+                let before = shapes.len();
+                let kept: Vec<u8> = shapes
+                    .iter()
+                    .copied()
+                    .filter(|&m| {
+                        DIRS.iter().all(|&(d, dr, dc, back)| {
+                            let (can, can_not) =
+                                options(board, r as isize + dr, c as isize + dc, back);
+                            if (m & d) != 0 {
+                                can
+                            } else {
+                                can_not
+                            }
+                        })
+                    })
+                    .collect();
+                assert!(!kept.is_empty(), "no shape fits at row {r}, col {c}");
+                if kept.len() != before {
+                    board[r][c] = Some(kept);
+                    changed = true;
+                }
+            }
+        }
+        if !changed {
+            return;
+        }
+    }
+}
+
+/// Draws the board: `#` for obstructions, the shape if deduced, `.` otherwise.
+fn render(board: &Board) -> String {
+    board
+        .iter()
+        .map(|row| {
+            row.iter()
+                .map(|tile| match tile.as_deref() {
+                    None => '#',
+                    Some([m]) => SHAPES.iter().find(|s| s.1 == *m).unwrap().0,
+                    Some(_) => '.',
+                })
+                .collect::<String>()
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 fn main() {}
 
 #[cfg(test)]
@@ -50,11 +124,31 @@ mod tests {
 
     const TINY: &str = "F-7\n|#|\nL-J\n";
 
+    const SMALL: &str = "...#..\n......\nF...F.\nL..7..\n......\n...#..\n";
+    const LARGE: &str = "..........\n.|.F..|...\n..|....-..\n...L.F-..J\nL...#...-.\n.....-...|\n..7#L..|..\n|.........\n..||..-.-.\n..........\n";
+
     #[test]
     fn parse_tiles() {
         let b = parse(TINY);
         assert_eq!(b[0][0], Some(vec![S | E])); // F
         assert_eq!(b[1][1], None); // #
         assert_eq!(parse(".")[0][0].as_ref().unwrap().len(), 6);
+    }
+
+    #[test]
+    fn deduces_small_example() {
+        let mut b = parse(SMALL);
+        deduce(&mut b);
+        assert_eq!(render(&b), "F-7#F7\nL.....\nF..JF.\nL..7..\nF.....\nL-J#LJ");
+    }
+
+    #[test]
+    fn deduces_large_example() {
+        let mut b = parse(LARGE);
+        deduce(&mut b);
+        assert_eq!(
+        render(&b),
+        "F7F-.....7\n|||F..|L..\n..||FJL-..\n...LJF-..J\nL..7#L..-7\nF..JF-.F7|\n|F7#L..|||\n|||F...JLJ\n||||..---7\nLJLJL----J"
+    );
     }
 }
