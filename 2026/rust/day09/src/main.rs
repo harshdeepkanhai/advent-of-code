@@ -116,6 +116,21 @@ fn render(board: &Board) -> String {
         .join("\n")
 }
 
+/// Total print time of every known trace: base time × (1 + row + 1000 × col).
+/// Obstructions and undeduced tiles cost nothing.
+fn print_time(board: &Board) -> u64 {
+    let mut total = 0;
+    for (r, row) in board.iter().enumerate() {
+        for (c, tile) in row.iter().enumerate() {
+            if let Some([m]) = tile.as_deref() {
+                let base = SHAPES.iter().find(|s| s.1 == *m).unwrap().2;
+                total += base * (1 + r as u64 + 1000 * c as u64);
+            }
+        }
+    }
+    total
+}
+
 fn main() {}
 
 #[cfg(test)]
@@ -150,5 +165,14 @@ mod tests {
         render(&b),
         "F7F-.....7\n|||F..|L..\n..||FJL-..\n...LJF-..J\nL..7#L..-7\nF..JF-.F7|\n|F7#L..|||\n|||F...JLJ\n||||..---7\nLJLJL----J"
     );
+    }
+
+    #[test]
+    fn print_times() {
+        for (input, want) in [(TINY, 50104), (SMALL, 290521), (LARGE, 1853455)] {
+            let mut b = parse(input);
+            deduce(&mut b);
+            assert_eq!(print_time(&b), want);
+        }
     }
 }
