@@ -77,6 +77,7 @@ in the day folder.
 | 06 | Obscured Airfield | ⭐⭐ | ✅ | ⏳ | ⏳ | ⏳ | ⏳ |
 | 07 | Lava Flows | ⭐⭐ | ✅ | ⏳ | ⏳ | ⏳ | ⏳ |
 | 08 | Word Pass | ⭐⭐ | ✅ | ⏳ | ⏳ | ⏳ | ⏳ |
+| 09 | Peaceful Parlor | ⭐⭐ | ✅ | ⏳ | ⏳ | ⏳ | ⏳ |
 
 ## Commit conventions
 
