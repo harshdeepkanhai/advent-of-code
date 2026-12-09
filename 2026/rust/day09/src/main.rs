@@ -231,18 +231,21 @@ fn root(parent: &mut [usize], x: usize) -> usize {
 /// Enforces "one single loop".
 ///
 /// A closed loop that misses some tiles is a contradiction. An unknown wire
-/// joining two tiles of the same path is cut, unless that path already covers
-/// every tile, in which case it is the wire that closes the loop.
+/// joining two tiles of the same path is cut, unless both tiles are the path's
+/// two ends and the path already covers every tile; then it closes the loop.
 ///
 /// Returns `None` on contradiction, otherwise whether any wire changed.
 fn close_loops(g: &Graph, wires: &mut [Wire]) -> Option<bool> {
     let n = g.touching.len();
     let mut parent: Vec<usize> = (0..n).collect();
     let mut size = vec![1usize; n];
+    let mut degree = vec![0usize; n];
     for (e, &(a, b)) in g.edges.iter().enumerate() {
         if wires[e] != Wire::On {
             continue;
         }
+        degree[a] += 1;
+        degree[b] += 1;
         let (ra, rb) = (root(&mut parent, a), root(&mut parent, b));
         if ra == rb {
             if size[ra] < g.tiles.len() {
@@ -260,7 +263,8 @@ fn close_loops(g: &Graph, wires: &mut [Wire]) -> Option<bool> {
         }
         let (ra, rb) = (root(&mut parent, a), root(&mut parent, b));
         if ra == rb {
-            wires[e] = if size[ra] == g.tiles.len() {
+            let closes_everything = size[ra] == g.tiles.len() && degree[a] == 1 && degree[b] == 1;
+            wires[e] = if closes_everything {
                 Wire::On
             } else {
                 Wire::Off
@@ -301,6 +305,59 @@ fn propagate(g: &Graph, wires: &mut [Wire]) -> bool {
             return true;
         }
     }
+}
+
+/// Chooses an unknown wire to guess, preferring one at the open end of a path.
+fn pick(g: &Graph, wires: &[Wire]) -> Option<usize> {
+    let at_path_end = g.tiles.iter().find_map(|&t| {
+        let on = g.touching[t]
+            .iter()
+            .filter(|&&e| wires[e] == Wire::On)
+            .count();
+        if on != 1 {
+            return None;
+        }
+        g.touching[t]
+            .iter()
+            .copied()
+            .find(|&e| wires[e] == Wire::Unknown)
+    });
+    at_path_end.or_else(|| wires.iter().position(|&w| w == Wire::Unknown))
+}
+
+/// Depth-first search: propagate, then guess a wire on and off, backtracking on contradictions.
+fn search(g: &Graph, mut wires: Vec<Wire>) -> Option<Vec<Wire>> {
+    if !propagate(g, &mut wires) {
+        return None;
+    }
+    let Some(e) = pick(g, &wires) else {
+        return Some(wires); // every wire decided, and propagate proved it's one loop
+    };
+    for choice in [Wire::On, Wire::Off] {
+        let mut next = wires.clone();
+        next[e] = choice;
+        if let Some(done) = search(g, next) {
+            return Some(done);
+        }
+    }
+    None
+}
+
+/// Repairs every damaged trace so all traces form one closed loop.
+///
+/// Panics if no single loop fits the sketch.
+fn repair(board: &Board) -> Board {
+    let (g, wires) = build(board);
+    let wires = search(&g, wires).expect("no single loop fits the sketch");
+    let mut fixed = board.clone();
+    for &t in &g.tiles {
+        let mask = g.touching[t]
+            .iter()
+            .filter(|&&e| wires[e] == Wire::On)
+            .fold(0, |m, &e| m | g.direction(t, e));
+        fixed[t / g.cols][t % g.cols] = Some(vec![mask]);
+    }
+    fixed
 }
 
 fn main() {
@@ -359,5 +416,22 @@ mod tests {
         assert_eq!(g.tiles.len(), 8); // 9 tiles minus the #
         assert_eq!(g.edges.len(), 8); // a ring of 8 wires
         assert!(wires.iter().all(|&w| w == Wire::On));
+    }
+
+    #[test]
+    fn repairs_examples() {
+        let small = repair(&parse(SMALL));
+        assert_eq!(
+            render(&small),
+            "F-7#F7\nL7|FJ|\nFJLJFJ\nL7F7L7\nFJ|L7|\nL-J#LJ"
+        );
+        assert_eq!(print_time(&small), 662985);
+
+        let large = repair(&parse(LARGE));
+        assert_eq!(
+        render(&large),
+        "F7F-7F7F-7\n|||FJ||L7|\n||||FJL-J|\n|LJLJF---J\nL--7#L---7\nF--JF-7F7|\n|F7#L7||||\n|||F7|LJLJ\n|||||L---7\nLJLJL----J"
+    );
+        assert_eq!(print_time(&large), 2663193);
     }
 }
