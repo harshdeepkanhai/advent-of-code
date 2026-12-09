@@ -100,6 +100,7 @@ fn deduce(board: &mut Board) {
 }
 
 /// Draws the board: `#` for obstructions, the shape if deduced, `.` otherwise.
+#[cfg(test)]
 fn render(board: &Board) -> String {
     board
         .iter()
@@ -131,7 +132,12 @@ fn print_time(board: &Board) -> u64 {
     total
 }
 
-fn main() {}
+fn main() {
+    let input = std::fs::read_to_string("input.txt").unwrap();
+    let mut board = parse(&input);
+    deduce(&mut board);
+    println!("Part 1: {}", print_time(&board));
+}
 
 #[cfg(test)]
 mod tests {
