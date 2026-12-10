@@ -164,6 +164,48 @@ fn broadcast(grid: &[Vec<u8>], robots: &[Pos], (dr, dc): (isize, isize)) -> Vec<
     }
 }
 
+/// Fewest broadcast instructions until every robot sits in a shelter at once.
+///
+/// Breadth-first search where one state is the positions of all robots.
+/// Each state is packed into a `u128` (16 bits per robot) for fast hashing.
+///
+/// Panics if the region has more than 8 robots or can never be solved.
+fn broadcast_cost(region: &Region) -> u32 {
+    assert!(
+        region.robots.len() <= 8,
+        "too many robots to pack into a u128"
+    );
+    let width = region.grid[0].len();
+    let key = |robots: &[Pos]| {
+        robots
+            .iter()
+            .fold(0u128, |k, &(r, c)| (k << 16) | (r * width + c) as u128)
+    };
+    let shelters: HashSet<Pos> = region.shelters.iter().copied().collect();
+    let sheltered = |robots: &[Pos]| robots.iter().all(|p| shelters.contains(p));
+
+    let mut seen = HashSet::from([key(&region.robots)]);
+    let mut frontier = vec![region.robots.clone()];
+    let mut steps = 0;
+    while !frontier.is_empty() {
+        if frontier.iter().any(|robots| sheltered(robots)) {
+            return steps;
+        }
+        let mut next = vec![];
+        for robots in &frontier {
+            for dir in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
+                let moved = broadcast(&region.grid, robots, dir);
+                if seen.insert(key(&moved)) {
+                    next.push(moved);
+                }
+            }
+        }
+        frontier = next;
+        steps += 1;
+    }
+    panic!("robots can never all be sheltered at once");
+}
+
 fn main() {
     let input = std::fs::read_to_string("input.txt").unwrap();
     println!("Part 1: {}", product(&parse(&input)));
@@ -240,5 +282,11 @@ mod tests {
         let region = &parse(EXAMPLE)[0];
         let moved = broadcast(&region.grid, &region.robots, (0, 1));
         assert_eq!(moved, vec![(1, 1), (1, 8), (1, 14)]); // first robot is blocked by a crystal
+    }
+
+    #[test]
+    fn broadcast_costs() {
+        let costs: Vec<u32> = parse(EXAMPLE).iter().map(broadcast_cost).collect();
+        assert_eq!(costs, vec![21, 16, 34]);
     }
 }
