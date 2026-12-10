@@ -3,8 +3,8 @@
 //! Each region is a maze. Robots are identical, so the answer per region is
 //! the cheapest way to give every robot its own shelter, using maze distances.
 
+use std::collections::HashSet;
 use std::collections::VecDeque;
-
 type Pos = (usize, usize);
 
 /// One maze region with its robot starts and shelters.
@@ -125,6 +125,45 @@ fn product(regions: &[Region]) -> u64 {
     regions.iter().map(|r| region_cost(r) as u64).product()
 }
 
+/// Moves every robot one step in direction `(dr, dc)` at the same time.
+///
+/// A robot facing a crystal stays put. A robot that would land on a tile
+/// another robot ends up on also stays put.
+fn broadcast(grid: &[Vec<u8>], robots: &[Pos], (dr, dc): (isize, isize)) -> Vec<Pos> {
+    let open = |(r, c): Pos| {
+        grid.get(r)
+            .and_then(|row| row.get(c))
+            .is_some_and(|&b| b != b'#')
+    };
+    let mut next: Vec<Pos> = robots
+        .iter()
+        .map(|&(r, c)| {
+            let to = (r.wrapping_add_signed(dr), c.wrapping_add_signed(dc));
+            if open(to) {
+                to
+            } else {
+                (r, c)
+            }
+        })
+        .collect();
+    loop {
+        let mut changed = false;
+        for i in 0..next.len() {
+            let crowded = next
+                .iter()
+                .enumerate()
+                .any(|(j, &p)| j != i && p == next[i]);
+            if crowded && next[i] != robots[i] {
+                next[i] = robots[i];
+                changed = true;
+            }
+        }
+        if !changed {
+            return next;
+        }
+    }
+}
+
 fn main() {
     let input = std::fs::read_to_string("input.txt").unwrap();
     println!("Part 1: {}", product(&parse(&input)));
@@ -194,5 +233,12 @@ mod tests {
     #[test]
     fn example_product() {
         assert_eq!(product(&parse(EXAMPLE)), 48384);
+    }
+
+    #[test]
+    fn broadcast_right() {
+        let region = &parse(EXAMPLE)[0];
+        let moved = broadcast(&region.grid, &region.robots, (0, 1));
+        assert_eq!(moved, vec![(1, 1), (1, 8), (1, 14)]); // first robot is blocked by a crystal
     }
 }
