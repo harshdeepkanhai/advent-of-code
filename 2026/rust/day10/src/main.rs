@@ -120,7 +120,15 @@ fn region_cost(region: &Region) -> u32 {
     min_assignment(&cost).expect("robots can't all reach a shelter")
 }
 
-fn main() {}
+/// Product of every region's minimum instruction count.
+fn product(regions: &[Region]) -> u64 {
+    regions.iter().map(|r| region_cost(r) as u64).product()
+}
+
+fn main() {
+    let input = std::fs::read_to_string("input.txt").unwrap();
+    println!("Part 1: {}", product(&parse(&input)));
+}
 
 #[cfg(test)]
 mod tests {
@@ -181,5 +189,10 @@ mod tests {
     fn region_costs() {
         let costs: Vec<u32> = parse(EXAMPLE).iter().map(region_cost).collect();
         assert_eq!(costs, vec![28, 36, 48]);
+    }
+
+    #[test]
+    fn example_product() {
+        assert_eq!(product(&parse(EXAMPLE)), 48384);
     }
 }
