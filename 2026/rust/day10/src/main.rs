@@ -79,6 +79,47 @@ fn distances(grid: &[Vec<u8>], start: Pos) -> Vec<Vec<Option<u32>>> {
     dist
 }
 
+/// Cheapest way to give every robot its own shelter, or `None` if impossible.
+///
+/// `cost[i][j]` is robot `i`'s distance to shelter `j` (`None` = unreachable).
+/// Dynamic programming over robots, remembering which shelters are taken as a bitmask.
+fn min_assignment(cost: &[Vec<Option<u32>>]) -> Option<u32> {
+    let shelters = cost.first().map_or(0, Vec::len);
+    let mut best: Vec<Option<u32>> = vec![None; 1 << shelters];
+    best[0] = Some(0);
+    for row in cost {
+        let mut next = vec![None; 1 << shelters];
+        for (taken, &so_far) in best.iter().enumerate() {
+            let Some(so_far) = so_far else { continue };
+            for (j, &c) in row.iter().enumerate() {
+                let (Some(c), true) = (c, taken & (1 << j) == 0) else {
+                    continue;
+                };
+                let slot: &mut Option<u32> = &mut next[taken | (1 << j)];
+                let total = so_far + c;
+                if slot.is_none_or(|old| total < old) {
+                    *slot = Some(total);
+                }
+            }
+        }
+        best = next;
+    }
+    best.into_iter().flatten().min()
+}
+
+/// Fewest total instructions to put every robot of a region in its own shelter.
+fn region_cost(region: &Region) -> u32 {
+    let cost: Vec<Vec<Option<u32>>> = region
+        .robots
+        .iter()
+        .map(|&robot| {
+            let d = distances(&region.grid, robot);
+            region.shelters.iter().map(|&(r, c)| d[r][c]).collect()
+        })
+        .collect();
+    min_assignment(&cost).expect("robots can't all reach a shelter")
+}
+
 fn main() {}
 
 #[cfg(test)]
@@ -128,5 +169,17 @@ mod tests {
         let region = &parse(EXAMPLE)[0];
         let d = distances(&region.grid, region.robots[0]);
         assert_eq!(d[5][5], Some(8)); // DDDDRRRR
+    }
+
+    #[test]
+    fn greedy_trap() {
+        let cost = vec![vec![Some(1), Some(2)], vec![Some(1), Some(100)]];
+        assert_eq!(min_assignment(&cost), Some(3)); // not 101
+    }
+
+    #[test]
+    fn region_costs() {
+        let costs: Vec<u32> = parse(EXAMPLE).iter().map(region_cost).collect();
+        assert_eq!(costs, vec![28, 36, 48]);
     }
 }
