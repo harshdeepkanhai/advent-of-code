@@ -78,6 +78,7 @@ in the day folder.
 | 07 | Lava Flows | ⭐⭐ | ✅ | ⏳ | ⏳ | ⏳ | ⏳ |
 | 08 | Word Pass | ⭐⭐ | ✅ | ⏳ | ⏳ | ⏳ | ⏳ |
 | 09 | Peaceful Parlor | ⭐⭐ | ✅ | ⏳ | ⏳ | ⏳ | ⏳ |
+| 10 | Icy Expanse | ⭐⭐ | ✅ | ⏳ | ⏳ | ⏳ | ⏳ |
 
 ## Commit conventions
 
