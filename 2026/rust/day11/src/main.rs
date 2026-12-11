@@ -124,6 +124,36 @@ fn preimage(instr: Instr, (l, h): Span) -> Vec<Span> {
     ran.into_iter().chain(skipped).collect()
 }
 
+/// Sorts spans and joins any that overlap or touch.
+fn merge(mut spans: Vec<Span>) -> Vec<Span> {
+    spans.sort();
+    let mut out: Vec<Span> = vec![];
+    for (l, h) in spans {
+        match out.last_mut() {
+            Some(last) if l <= last.1 + 1 => last.1 = last.1.max(h),
+            _ => out.push((l, h)),
+        }
+    }
+    out
+}
+
+/// Every starting value that the program turns into `target`, as merged spans.
+fn sources(program: &[Instr], target: i64) -> Vec<Span> {
+    let mut spans = vec![(target, target)];
+    for &instr in program.iter().rev() {
+        spans = merge(spans.into_iter().flat_map(|s| preimage(instr, s)).collect());
+    }
+    spans
+}
+
+/// How many starting values the program turns into `target`.
+fn count_sources(program: &[Instr], target: i64) -> u64 {
+    sources(program, target)
+        .iter()
+        .map(|&(l, h)| (h - l + 1) as u64)
+        .sum()
+}
+
 fn main() {
     let input = std::fs::read_to_string("input.txt").unwrap();
     let program = parse(&input);
@@ -202,5 +232,31 @@ acc = acc + -359
         let instr = parse_line("acc = acc + 10 if acc < 100");
         assert_eq!(preimage(instr, (105, 105)), vec![(95, 95), (105, 105)]);
         assert_eq!(preimage(instr, (50, 50)), vec![(40, 40)]); // skipping can't leave 50 (50 < 100)
+    }
+
+    #[test]
+    fn example_sources() {
+        let program = parse(EXAMPLE);
+        let expected = [
+            412, 415, 416, 421, 422, 423, 424, 429, 430, 433, 438, 441, 442, 447, 448, 449, 450,
+            455, 456, 459, 460, 463, 464, 469, 470, 471, 472, 477, 478, 481, 486, 489, 490, 495,
+            496, 497, 498, 503, 504, 507,
+        ];
+        let found: Vec<i64> = sources(&program, 2026)
+            .iter()
+            .flat_map(|&(l, h)| l..=h)
+            .collect();
+        assert_eq!(found, expected);
+        assert_eq!(count_sources(&program, 2026), 40);
+    }
+
+    #[test]
+    fn backwards_agrees_with_forwards() {
+        let program = parse(EXAMPLE);
+        let spans = sources(&program, 2026);
+        let inside = |x: i64| spans.iter().any(|&(l, h)| l <= x && x <= h);
+        for x in -5000..10000 {
+            assert_eq!(run(&program, x) == 2026, inside(x), "location {x}");
+        }
     }
 }
