@@ -79,6 +79,7 @@ in the day folder.
 | 08 | Word Pass | ⭐⭐ | ✅ | ⏳ | ⏳ | ⏳ | ⏳ |
 | 09 | Peaceful Parlor | ⭐⭐ | ✅ | ⏳ | ⏳ | ⏳ | ⏳ |
 | 10 | Icy Expanse | ⭐⭐ | ✅ | ⏳ | ⏳ | ⏳ | ⏳ |
+| 11 | Sprawling Warehouse | ⭐⭐ | ✅ | ⏳ | ⏳ | ⏳ | ⏳ |
 
 ## Commit conventions
 
