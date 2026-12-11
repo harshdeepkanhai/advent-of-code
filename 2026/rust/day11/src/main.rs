@@ -158,6 +158,7 @@ fn main() {
     let input = std::fs::read_to_string("input.txt").unwrap();
     let program = parse(&input);
     println!("Part 1: {}", run(&program, 2026));
+    println!("Part 2: {}", count_sources(&program, 2026));
 }
 
 #[cfg(test)]
