@@ -66,11 +66,58 @@ fn parse(input: &str) -> Vec<Instr> {
         .collect()
 }
 
+impl Op {
+    /// The accumulator after this operation.
+    fn apply(self, acc: i64) -> i64 {
+        match self {
+            Op::Add(x) => acc + x,
+            Op::Reflect(x) => x - acc,
+        }
+    }
+}
+
+impl Guard {
+    /// Whether the instruction runs for this accumulator value.
+    fn allows(self, acc: i64) -> bool {
+        match self {
+            Guard::Always => true,
+            Guard::Less(y) => acc < y,
+            Guard::Greater(y) => acc > y,
+        }
+    }
+}
+
+/// Runs every instruction top to bottom, starting from `acc`.
+fn run(program: &[Instr], mut acc: i64) -> i64 {
+    for instr in program {
+        if instr.guard.allows(acc) {
+            acc = instr.op.apply(acc);
+        }
+    }
+    acc
+}
+
 fn main() {}
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
+
+    const EXAMPLE: &str = "\
+acc = acc + 48 if acc < 460
+acc = 1538 - acc
+acc = 2109 - acc if acc > 1055
+acc = acc + 513
+acc = acc + -8 if acc > 1554
+acc = 3937 - acc
+acc = 4773 - acc if acc > 2385
+acc = acc + 1 if acc > 2380
+acc = 4765 - acc if acc < 2382
+acc = acc + -1 if acc < 2384
+acc = 4769 - acc if acc < 2385
+acc = acc + -359
+";
 
     #[test]
     fn parse_forms() {
@@ -102,5 +149,20 @@ mod tests {
                 guard: Guard::Greater(1055)
             }
         );
+    }
+
+    #[test]
+    fn small_examples() {
+        let two = parse("acc = acc + -3\nacc = 93 - acc");
+        assert_eq!(run(&two, 11), 85);
+
+        let guarded = parse("acc = acc + 10 if acc < 100");
+        assert_eq!(run(&guarded, 90), 100);
+        assert_eq!(run(&guarded, 100), 100); // second run does nothing
+    }
+
+    #[test]
+    fn example_program() {
+        assert_eq!(run(&parse(EXAMPLE), 2026), 3545);
     }
 }
