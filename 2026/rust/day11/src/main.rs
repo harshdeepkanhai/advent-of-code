@@ -97,6 +97,33 @@ fn run(program: &[Instr], mut acc: i64) -> i64 {
     acc
 }
 
+/// An inclusive range of accumulator values `(lo, hi)`.
+type Span = (i64, i64);
+
+/// Narrows a span to `lo..=hi` bounds (either may be absent); `None` if nothing is left.
+fn clip((l, h): Span, lo: Option<i64>, hi: Option<i64>) -> Option<Span> {
+    let l = lo.map_or(l, |v| l.max(v));
+    let h = hi.map_or(h, |v| h.min(v));
+    (l <= h).then_some((l, h))
+}
+
+/// Every accumulator value that this instruction turns into a value inside `span`.
+///
+/// Either the instruction ran (undo the operation, keep values the guard allows),
+/// or it was skipped (the value was already in `span`, and the guard refused it).
+fn preimage(instr: Instr, (l, h): Span) -> Vec<Span> {
+    let undone = match instr.op {
+        Op::Add(x) => (l - x, h - x),
+        Op::Reflect(x) => (x - h, x - l),
+    };
+    let (ran, skipped) = match instr.guard {
+        Guard::Always => (Some(undone), None),
+        Guard::Less(y) => (clip(undone, None, Some(y - 1)), clip((l, h), Some(y), None)),
+        Guard::Greater(y) => (clip(undone, Some(y + 1), None), clip((l, h), None, Some(y))),
+    };
+    ran.into_iter().chain(skipped).collect()
+}
+
 fn main() {
     let input = std::fs::read_to_string("input.txt").unwrap();
     let program = parse(&input);
@@ -168,5 +195,12 @@ acc = acc + -359
     #[test]
     fn example_program() {
         assert_eq!(run(&parse(EXAMPLE), 2026), 3545);
+    }
+
+    #[test]
+    fn preimage_two_sources() {
+        let instr = parse_line("acc = acc + 10 if acc < 100");
+        assert_eq!(preimage(instr, (105, 105)), vec![(95, 95), (105, 105)]);
+        assert_eq!(preimage(instr, (50, 50)), vec![(40, 40)]); // skipping can't leave 50 (50 < 100)
     }
 }
