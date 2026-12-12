@@ -42,6 +42,7 @@ From Day 2 on, solutions are built test-first against the puzzle's examples.
 | 🦀 Rust | `#[cfg(test)] mod tests` in `main.rs` | `cargo test` |
 | 🐹 Go | `main_test.go` | `go test` |
 | 🐍 Python | doctests in `main.py` | `python -m doctest main.py -v` |
+| 🦕🃏 gfortran | FORTRAN 66 (fixed form) | `gfortran -std=legacy -O2 -o day12 day12.f && ./day12 < input.txt` |
 
 ## Setup
 
