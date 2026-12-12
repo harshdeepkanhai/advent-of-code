@@ -123,6 +123,21 @@ fn tile(mundane: &[Vec<u8>]) -> Tile {
     Tile { doors, dist }
 }
 
+/// The room name at tile `(r, c)` after `levels` recursive expansions of `top`.
+///
+/// Each base-`n` digit of `r` and `c`, most significant first, picks a cell
+/// in the current room's recursive template.
+fn name_at(rooms: &HashMap<char, Room>, top: char, levels: u32, r: u64, c: u64) -> char {
+    let n = rooms[&top].recursive.len() as u64;
+    let mut name = top;
+    for level in (0..=levels).rev() {
+        let unit = n.pow(level);
+        let (i, j) = ((r / unit % n) as usize, (c / unit % n) as usize);
+        name = rooms[&name].recursive[i][j];
+    }
+    name
+}
+
 fn main() {}
 
 #[cfg(test)]
@@ -209,5 +224,14 @@ Room \"2\":
         assert_eq!(t.dist[WEST][EAST], Some(6)); // around the wall in the middle
         let nine = tile(&rooms[&'9'].mundane);
         assert_eq!(nine.dist[NORTH][SOUTH], None); // 9's north door is a dead end
+    }
+
+    #[test]
+    fn locate_by_digits() {
+        let rooms = parse(EXAMPLE);
+        let row0: String = (0..25).map(|c| name_at(&rooms, 'T', 1, 0, c)).collect();
+        assert_eq!(row0, "9222992299t9tt9t9tt992229");
+        let row12: String = (0..25).map(|c| name_at(&rooms, 'T', 1, 12, c)).collect();
+        assert_eq!(row12, "TTt2TTTt2Tt9t9t222t2TTt2T");
     }
 }
