@@ -80,6 +80,7 @@ in the day folder.
 | 09 | Peaceful Parlor | ⭐⭐ | ✅ | ⏳ | ⏳ | ⏳ | ⏳ |
 | 10 | Icy Expanse | ⭐⭐ | ✅ | ⏳ | ⏳ | ⏳ | ⏳ |
 | 11 | Sprawling Warehouse | ⭐⭐ | ✅ | ⏳ | ⏳ | ⏳ | ⏳ |
+| 12 | Unfathomable Workshop | ⭐⭐ | ✅ | ⏳ | ⏳ | ⏳ | ⏳ |
 
 ## Commit conventions
 
