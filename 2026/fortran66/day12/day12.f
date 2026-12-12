@@ -9,8 +9,8 @@ C     LIMITS (FIXED AT COMPILE TIME):
 C         TEMPLATE AND TILE SIZE  .LE. 25
 C         ROOM TYPES              .LE. 64
 C
-C     MAIN PROGRAM (GATE 2 VERSION)
-      DOUBLE PRECISION TDIST
+C     MAIN PROGRAM (GATE 3 VERSION)
+      DOUBLE PRECISION TDIST, CROSS
       INTEGER N, M, NROOM, NAMES, TMPL, DOORS
       LOGICAL WALK
       COMMON /SCHEM/ TDIST(4,4,64), N, M, NROOM, NAMES(64),
@@ -20,11 +20,9 @@ C     MAIN PROGRAM (GATE 2 VERSION)
       CALL READSC
       CALL TILES
       ITOP = FINDRM(ICHT)
-      WRITE (6, 100) N, M, NROOM
-      WRITE (6, 110) TDIST(4, 2, ITOP)
+      WRITE (6, 100) CROSS(ITOP, 0)
       STOP
-  100 FORMAT (10H TEMPLATE ,I3,6H TILE ,I3,7H ROOMS ,I3)
-  110 FORMAT (17H T WEST TO EAST: ,F5.0)
+  100 FORMAT (10H LEVEL 0: ,F10.0)
       END
 
 C
@@ -241,4 +239,191 @@ C     ------------------------------------------------------------
    30 CONTINUE
    40 CONTINUE
       RETURN
+      END
+C
+C     ------------------------------------------------------------
+C     HEAP OF (KEY, VALUE) PAIRS, SMALLEST KEY ON TOP.
+C     HPUSH ADDS A PAIR, HPOP REMOVES THE SMALLEST. HN = COUNT.
+C     ------------------------------------------------------------
+      SUBROUTINE HPUSH(KEY, IVAL)
+      DOUBLE PRECISION KEY, HKEY, TK
+      INTEGER IVAL, HVAL, HN, I, P, TV
+      COMMON /HEAP/ HKEY(12000000), HVAL(12000000), HN
+      IF (HN .LT. 12000000) GO TO 5
+      WRITE (6, 100)
+      STOP 4
+    5 HN = HN + 1
+      I = HN
+      HKEY(I) = KEY
+      HVAL(I) = IVAL
+   10 IF (I .EQ. 1) RETURN
+      P = I / 2
+      IF (HKEY(P) .LE. HKEY(I)) RETURN
+      TK = HKEY(P)
+      HKEY(P) = HKEY(I)
+      HKEY(I) = TK
+      TV = HVAL(P)
+      HVAL(P) = HVAL(I)
+      HVAL(I) = TV
+      I = P
+      GO TO 10
+  100 FORMAT (11H HEAP FULL.)
+      END
+C
+      SUBROUTINE HPOP(KEY, IVAL)
+      DOUBLE PRECISION KEY, HKEY, TK
+      INTEGER IVAL, HVAL, HN, I, CH, TV
+      COMMON /HEAP/ HKEY(12000000), HVAL(12000000), HN
+      KEY = HKEY(1)
+      IVAL = HVAL(1)
+      HKEY(1) = HKEY(HN)
+      HVAL(1) = HVAL(HN)
+      HN = HN - 1
+      I = 1
+   10 CH = 2 * I
+      IF (CH .GT. HN) RETURN
+      IF (CH .EQ. HN) GO TO 20
+      IF (HKEY(CH+1) .LT. HKEY(CH)) CH = CH + 1
+   20 IF (HKEY(I) .LE. HKEY(CH)) RETURN
+      TK = HKEY(CH)
+      HKEY(CH) = HKEY(I)
+      HKEY(I) = TK
+      TV = HVAL(CH)
+      HVAL(CH) = HVAL(I)
+      HVAL(I) = TV
+      I = CH
+      GO TO 10
+      END
+C
+C     ------------------------------------------------------------
+C     RELAX: RECORDS A SHORTER DISTANCE TO NODE ID AND QUEUES IT.
+C     ------------------------------------------------------------
+      SUBROUTINE RELAX(ID, ND)
+      DOUBLE PRECISION ND, DIST
+      INTEGER ID, ROOMAT
+      COMMON /WORK/ DIST(1600000), ROOMAT(400000)
+      IF (ND .GE. DIST(ID)) RETURN
+      DIST(ID) = ND
+      CALL HPUSH(ND, ID)
+      RETURN
+      END
+C
+C     ------------------------------------------------------------
+C     NAMEAT: ROOM AT TILE (R, C), BOTH COUNTED FROM 0, AFTER
+C     LEVELS EXPANSIONS OF ROOM ITOP. EACH BASE-N DIGIT, MOST
+C     SIGNIFICANT FIRST, PICKS A CELL OF THE CURRENT TEMPLATE.
+C     ------------------------------------------------------------
+      INTEGER FUNCTION NAMEAT(ITOP, LEVELS, R, C)
+      DOUBLE PRECISION TDIST
+      INTEGER N, M, NROOM, NAMES, TMPL, DOORS
+      LOGICAL WALK
+      COMMON /SCHEM/ TDIST(4,4,64), N, M, NROOM, NAMES(64),
+     1               TMPL(25,25,64), WALK(25,25,64), DOORS(2,4,64)
+      INTEGER ITOP, LEVELS, R, C, IUNIT, K, I, J, IL
+      IUNIT = N**LEVELS
+      K = ITOP
+      IL = 0
+   10 I = MOD(R / IUNIT, N) + 1
+      J = MOD(C / IUNIT, N) + 1
+      K = TMPL(I, J, K)
+      IUNIT = IUNIT / N
+      IL = IL + 1
+      IF (IL .LE. LEVELS) GO TO 10
+      NAMEAT = K
+      RETURN
+      END
+C
+C     ------------------------------------------------------------
+C     LINEUP: TRUE IF DOOR IDOOR OF TILE A FACES DOOR BACK OF
+C     TILE B EXACTLY (SAME ROW FOR EAST/WEST, SAME COLUMN
+C     FOR NORTH/SOUTH).
+C     ------------------------------------------------------------
+      LOGICAL FUNCTION LINEUP(A, IDOOR, B, BACK)
+      DOUBLE PRECISION TDIST
+      INTEGER N, M, NROOM, NAMES, TMPL, DOORS
+      LOGICAL WALK
+      COMMON /SCHEM/ TDIST(4,4,64), N, M, NROOM, NAMES(64),
+     1               TMPL(25,25,64), WALK(25,25,64), DOORS(2,4,64)
+      INTEGER A, IDOOR, B, BACK, IX
+      IX = 2
+      IF (IDOOR .EQ. 2 .OR. IDOOR .EQ. 4) IX = 1
+      LINEUP = DOORS(IX, IDOOR, A) .EQ. DOORS(IX, BACK, B)
+      RETURN
+      END
+C
+C     ------------------------------------------------------------
+C     CROSS: EXACT FEWEST STEPS FROM THE LEFT COLUMN TO THE RIGHT
+C     COLUMN AFTER LEVELS EXPANSIONS. DIJKSTRA OVER TILE DOORS.
+C     TILE T (FROM 0) = R*SIDE + C, NODE = 4*T + DOOR.
+C     ONLY FOR SMALL MAPS (SIDE*SIDE .LE. 400000).
+C     ------------------------------------------------------------
+      DOUBLE PRECISION FUNCTION CROSS(ITOP, LEVELS)
+      DOUBLE PRECISION TDIST
+      INTEGER N, M, NROOM, NAMES, TMPL, DOORS
+      LOGICAL WALK
+      COMMON /SCHEM/ TDIST(4,4,64), N, M, NROOM, NAMES(64),
+     1               TMPL(25,25,64), WALK(25,25,64), DOORS(2,4,64)
+      DOUBLE PRECISION DIST, HKEY, D, ND
+      INTEGER ROOMAT, HVAL, HN
+      COMMON /WORK/ DIST(1600000), ROOMAT(400000)
+      COMMON /HEAP/ HKEY(12000000), HVAL(12000000), HN
+      INTEGER ITOP, LEVELS, SIDE, NT, NT4, T, R, C, ID, IDOOR,
+     1        OTHER, BACK, HERE, THERE, NB, IT, NAMEAT
+      LOGICAL LINEUP
+      SIDE = N**(LEVELS + 1)
+      NT = SIDE * SIDE
+      NT4 = 4 * NT
+      DO 10 IT = 1, NT
+      T = IT - 1
+      R = T / SIDE
+      C = T - R * SIDE
+      ROOMAT(IT) = NAMEAT(ITOP, LEVELS, R, C)
+   10 CONTINUE
+      DO 20 ID = 1, NT4
+      DIST(ID) = 1.0D30
+   20 CONTINUE
+      HN = 0
+C     START AT EVERY WEST DOOR OF THE LEFT COLUMN
+      DO 30 R = 1, SIDE
+      ID = (R - 1) * SIDE * 4 + 4
+      DIST(ID) = 0.0D0
+      CALL HPUSH(0.0D0, ID)
+   30 CONTINUE
+C     MAIN LOOP
+   40 IF (HN .EQ. 0) GO TO 90
+      CALL HPOP(D, ID)
+      IF (D .GT. DIST(ID)) GO TO 40
+      T = (ID - 1) / 4
+      IDOOR = ID - 4 * T
+      R = T / SIDE
+      C = T - R * SIDE
+      IF (IDOOR .EQ. 2 .AND. C .EQ. SIDE - 1) GO TO 80
+      IT = T + 1
+      HERE = ROOMAT(IT)
+C     MOVES INSIDE THE TILE
+      DO 50 OTHER = 1, 4
+      ND = TDIST(IDOOR, OTHER, HERE)
+      IF (ND .GT. 1.0D29) GO TO 50
+      NB = 4 * T + OTHER
+      CALL RELAX(NB, D + ND)
+   50 CONTINUE
+C     ONE STEP THROUGH THE WALL INTO THE NEIGHBOUR
+      NB = -1
+      IF (IDOOR .EQ. 1 .AND. R .GT. 0) NB = T - SIDE
+      IF (IDOOR .EQ. 2 .AND. C .LT. SIDE - 1) NB = T + 1
+      IF (IDOOR .EQ. 3 .AND. R .LT. SIDE - 1) NB = T + SIDE
+      IF (IDOOR .EQ. 4 .AND. C .GT. 0) NB = T - 1
+      IF (NB .LT. 0) GO TO 40
+      IT = NB + 1
+      THERE = ROOMAT(IT)
+      BACK = MOD(IDOOR + 1, 4) + 1
+      IF (.NOT. LINEUP(HERE, IDOOR, THERE, BACK)) GO TO 40
+      NB = 4 * NB + BACK
+      CALL RELAX(NB, D + 1.0D0)
+      GO TO 40
+   80 CROSS = D
+      RETURN
+   90 WRITE (6, 100)
+      STOP 5
+  100 FORMAT (14H NO WAY ACROSS)
       END
