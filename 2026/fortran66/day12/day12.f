@@ -427,3 +427,176 @@ C     ONE STEP THROUGH THE WALL INTO THE NEIGHBOUR
       STOP 5
   100 FORMAT (14H NO WAY ACROSS)
       END
+
+C
+C     ------------------------------------------------------------
+C     NODEOF: NODE NUMBER OF DOOR D OF CHILD (I, J) IN A TEMPLATE.
+C     ------------------------------------------------------------
+      INTEGER FUNCTION NODEOF(I, J, D)
+      DOUBLE PRECISION TDIST
+      INTEGER N, M, NROOM, NAMES, TMPL, DOORS
+      LOGICAL WALK
+      COMMON /SCHEM/ TDIST(4,4,64), N, M, NROOM, NAMES(64),
+     1               TMPL(25,25,64), WALK(25,25,64), DOORS(2,4,64)
+      INTEGER I, J, D
+      NODEOF = 4 * ((I - 1) * N + J - 1) + D
+      RETURN
+      END
+C
+C     ------------------------------------------------------------
+C     SCENT: THE CHILD (I, J) AT THE CENTER OF SIDE S (N ODD).
+C     ------------------------------------------------------------
+      SUBROUTINE SCENT(S, I, J)
+      DOUBLE PRECISION TDIST
+      INTEGER N, M, NROOM, NAMES, TMPL, DOORS
+      LOGICAL WALK
+      COMMON /SCHEM/ TDIST(4,4,64), N, M, NROOM, NAMES(64),
+     1               TMPL(25,25,64), WALK(25,25,64), DOORS(2,4,64)
+      INTEGER S, I, J, MID
+      MID = N / 2 + 1
+      I = MID
+      J = MID
+      IF (S .EQ. 1) I = 1
+      IF (S .EQ. 2) J = N
+      IF (S .EQ. 3) I = N
+      IF (S .EQ. 4) J = 1
+      RETURN
+      END
+C
+C     ------------------------------------------------------------
+C     CHILDD: DIJKSTRA OVER THE CHILDREN OF TEMPLATE K. EACH CHILD
+C     SHOWS ITS 4 SIDE CENTERS (COSTS FROM SUM). FACING CENTERS
+C     OF NEIGHBOURS ARE 1 STEP APART WHEN THEIR CENTER TILES
+C     (CEN) LINE UP. RESULT IN DIST.
+C     ------------------------------------------------------------
+      SUBROUTINE CHILDD(K, SUM, CEN, NS, STARTS)
+      DOUBLE PRECISION TDIST
+      INTEGER N, M, NROOM, NAMES, TMPL, DOORS
+      LOGICAL WALK
+      COMMON /SCHEM/ TDIST(4,4,64), N, M, NROOM, NAMES(64),
+     1               TMPL(25,25,64), WALK(25,25,64), DOORS(2,4,64)
+      DOUBLE PRECISION SUM(4,4,64), DIST, HKEY, D, ND
+      INTEGER K, CEN(4,64), NS, STARTS(25), ROOMAT, HVAL, HN
+      COMMON /WORK/ DIST(1600000), ROOMAT(400000)
+      COMMON /HEAP/ HKEY(12000000), HVAL(12000000), HN
+      INTEGER NN4, ID, IS, CELL, IDOOR, I, J, ROOM, OTHER, NB,
+     1        NI, NJ, BACK, THERE, CA, CB, NODEOF
+      LOGICAL LINEUP
+      INTEGER DR(4), DC(4)
+      DATA DR /-1, 0, 1, 0/, DC /0, 1, 0, -1/
+      NN4 = 4 * N * N
+      DO 10 ID = 1, NN4
+      DIST(ID) = 1.0D30
+   10 CONTINUE
+      HN = 0
+      DO 20 IS = 1, NS
+      ID = STARTS(IS)
+      DIST(ID) = 0.0D0
+      CALL HPUSH(0.0D0, ID)
+   20 CONTINUE
+   30 IF (HN .EQ. 0) RETURN
+      CALL HPOP(D, ID)
+      IF (D .GT. DIST(ID)) GO TO 30
+      CELL = (ID - 1) / 4
+      IDOOR = ID - 4 * CELL
+      I = CELL / N + 1
+      J = CELL - (I - 1) * N + 1
+      ROOM = TMPL(I, J, K)
+      DO 40 OTHER = 1, 4
+      ND = SUM(IDOOR, OTHER, ROOM)
+      IF (ND .GT. 1.0D29) GO TO 40
+      NB = 4 * CELL + OTHER
+      CALL RELAX(NB, D + ND)
+   40 CONTINUE
+      NI = I + DR(IDOOR)
+      NJ = J + DC(IDOOR)
+      IF (NI .LT. 1 .OR. NI .GT. N) GO TO 30
+      IF (NJ .LT. 1 .OR. NJ .GT. N) GO TO 30
+      BACK = MOD(IDOOR + 1, 4) + 1
+      THERE = TMPL(NI, NJ, K)
+      CA = CEN(IDOOR, ROOM)
+      CB = CEN(BACK, THERE)
+      IF (.NOT. LINEUP(CA, IDOOR, CB, BACK)) GO TO 30
+      NB = NODEOF(NI, NJ, BACK)
+      CALL RELAX(NB, D + 1.0D0)
+      GO TO 30
+      END
+C
+C     ------------------------------------------------------------
+C     NEXTLV: NEXT LEVEL'S SIDE-CENTER DISTANCES (OSUM) AND
+C     CENTER TILES (OCEN), FROM THIS LEVEL'S (SUM, CEN).
+C     ------------------------------------------------------------
+      SUBROUTINE NEXTLV(SUM, CEN, OSUM, OCEN)
+      DOUBLE PRECISION TDIST
+      INTEGER N, M, NROOM, NAMES, TMPL, DOORS
+      LOGICAL WALK
+      COMMON /SCHEM/ TDIST(4,4,64), N, M, NROOM, NAMES(64),
+     1               TMPL(25,25,64), WALK(25,25,64), DOORS(2,4,64)
+      DOUBLE PRECISION SUM(4,4,64), OSUM(4,4,64), DIST
+      INTEGER CEN(4,64), OCEN(4,64), ROOMAT
+      COMMON /WORK/ DIST(1600000), ROOMAT(400000)
+      INTEGER K, S1, S2, I, J, ID, ROOM, STARTS(25), NODEOF
+      DO 30 K = 1, NROOM
+      DO 20 S1 = 1, 4
+      CALL SCENT(S1, I, J)
+      STARTS(1) = NODEOF(I, J, S1)
+      ROOM = TMPL(I, J, K)
+      OCEN(S1, K) = CEN(S1, ROOM)
+      CALL CHILDD(K, SUM, CEN, 1, STARTS)
+      DO 10 S2 = 1, 4
+      CALL SCENT(S2, I, J)
+      ID = NODEOF(I, J, S2)
+      OSUM(S1, S2, K) = DIST(ID)
+   10 CONTINUE
+   20 CONTINUE
+   30 CONTINUE
+      RETURN
+      END
+C
+C     ------------------------------------------------------------
+C     CRFAST: FEWEST STEPS ACROSS THE MAP AFTER LEVELS EXPANSIONS
+C     WITHOUT BUILDING IT. ASSUMES PATHS CROSS BETWEEN BLOCKS
+C     ONLY AT SIDE CENTERS; THE MAIN PROGRAM CHECKS THIS AGAINST
+C     CROSS ON SMALL LEVELS.
+C     ------------------------------------------------------------
+      DOUBLE PRECISION FUNCTION CRFAST(ITOP, LEVELS)
+      DOUBLE PRECISION TDIST
+      INTEGER N, M, NROOM, NAMES, TMPL, DOORS
+      LOGICAL WALK
+      COMMON /SCHEM/ TDIST(4,4,64), N, M, NROOM, NAMES(64),
+     1               TMPL(25,25,64), WALK(25,25,64), DOORS(2,4,64)
+      DOUBLE PRECISION SUM(4,4,64), NSUM(4,4,64), DIST
+      INTEGER CEN(4,64), NCEN(4,64), ROOMAT
+      COMMON /WORK/ DIST(1600000), ROOMAT(400000)
+      INTEGER ITOP, LEVELS, K, A, B, IL, I, ID, STARTS(25), NODEOF
+C     LEVEL 0: A BLOCK IS A TILE
+      DO 10 K = 1, NROOM
+      DO 10 A = 1, 4
+      CEN(A, K) = K
+      DO 10 B = 1, 4
+      SUM(A, B, K) = TDIST(A, B, K)
+   10 CONTINUE
+C     BUILD LEVELS 1 .. LEVELS (A GO TO LOOP: LEVELS MAY BE 0)
+      IL = 0
+   20 IF (IL .GE. LEVELS) GO TO 40
+      CALL NEXTLV(SUM, CEN, NSUM, NCEN)
+      DO 30 K = 1, NROOM
+      DO 30 A = 1, 4
+      CEN(A, K) = NCEN(A, K)
+      DO 30 B = 1, 4
+      SUM(A, B, K) = NSUM(A, B, K)
+   30 CONTINUE
+      IL = IL + 1
+      GO TO 20
+C     TOP: WEST CENTERS OF COLUMN 1 TO EAST CENTERS OF COLUMN N
+   40 DO 50 I = 1, N
+      STARTS(I) = NODEOF(I, 1, 4)
+   50 CONTINUE
+      CALL CHILDD(ITOP, SUM, CEN, N, STARTS)
+      CRFAST = 1.0D30
+      DO 60 I = 1, N
+      ID = NODEOF(I, N, 2)
+      IF (DIST(ID) .LT. CRFAST) CRFAST = DIST(ID)
+   60 CONTINUE
+      RETURN
+      END
