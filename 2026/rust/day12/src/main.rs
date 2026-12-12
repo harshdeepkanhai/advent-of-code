@@ -56,6 +56,73 @@ fn parse(input: &str) -> HashMap<char, Room> {
     rooms
 }
 
+/// Door indices. The opposite door of `d` is `(d + 2) % 4`.
+const NORTH: usize = 0;
+const EAST: usize = 1;
+const SOUTH: usize = 2;
+const WEST: usize = 3;
+
+/// A mundane tile reduced to its four door cells and the walking distance between them.
+struct Tile {
+    doors: [(usize, usize); 4],
+    dist: [[Option<u32>; 4]; 4],
+}
+
+/// Steps from `start` to every cell of a small grid; `None` for walls and unreachable cells.
+fn bfs(grid: &[Vec<u8>], start: (usize, usize)) -> Vec<Vec<Option<u32>>> {
+    let mut dist = vec![vec![None; grid[0].len()]; grid.len()];
+    dist[start.0][start.1] = Some(0);
+    let mut queue = VecDeque::from([start]);
+    while let Some((r, c)) = queue.pop_front() {
+        let d = dist[r][c].unwrap();
+        for (nr, nc) in [
+            (r.wrapping_sub(1), c),
+            (r + 1, c),
+            (r, c.wrapping_sub(1)),
+            (r, c + 1),
+        ] {
+            let open = grid
+                .get(nr)
+                .and_then(|row| row.get(nc))
+                .is_some_and(|&b| b == b'.');
+            if open && dist[nr][nc].is_none() {
+                dist[nr][nc] = Some(d + 1);
+                queue.push_back((nr, nc));
+            }
+        }
+    }
+    dist
+}
+
+/// Finds the single opening on each wall and the distances between all door pairs.
+///
+/// Panics if a wall doesn't have exactly one opening (corners excluded).
+fn tile(mundane: &[Vec<u8>]) -> Tile {
+    let m = mundane.len();
+    let opening = |cells: Vec<(usize, usize)>| {
+        let open: Vec<_> = cells
+            .into_iter()
+            .filter(|&(r, c)| mundane[r][c] == b'.')
+            .collect();
+        assert_eq!(open.len(), 1, "each wall needs exactly one opening");
+        open[0]
+    };
+    let doors = [
+        opening((1..m - 1).map(|c| (0, c)).collect()),
+        opening((1..m - 1).map(|r| (r, m - 1)).collect()),
+        opening((1..m - 1).map(|c| (m - 1, c)).collect()),
+        opening((1..m - 1).map(|r| (r, 0)).collect()),
+    ];
+    let mut dist = [[None; 4]; 4];
+    for (a, &start) in doors.iter().enumerate() {
+        let steps = bfs(mundane, start);
+        for (b, &(r, c)) in doors.iter().enumerate() {
+            dist[a][b] = steps[r][c];
+        }
+    }
+    Tile { doors, dist }
+}
+
 fn main() {}
 
 #[cfg(test)]
@@ -132,5 +199,15 @@ Room \"2\":
             "TTt2T".chars().collect::<Vec<_>>()
         );
         assert_eq!(rooms[&'2'].mundane[1], b"#..##".to_vec());
+    }
+
+    #[test]
+    fn tile_doors() {
+        let rooms = parse(EXAMPLE);
+        let t = tile(&rooms[&'T'].mundane);
+        assert_eq!(t.doors, [(0, 2), (2, 4), (4, 2), (2, 0)]);
+        assert_eq!(t.dist[WEST][EAST], Some(6)); // around the wall in the middle
+        let nine = tile(&rooms[&'9'].mundane);
+        assert_eq!(nine.dist[NORTH][SOUTH], None); // 9's north door is a dead end
     }
 }
