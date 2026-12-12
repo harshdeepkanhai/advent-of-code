@@ -138,6 +138,113 @@ fn name_at(rooms: &HashMap<char, Room>, top: char, levels: u32, r: u64, c: u64) 
     name
 }
 
+/// Fewest steps from the leftmost column to the rightmost column after
+/// `levels` recursive expansions, using Dijkstra over tile doors.
+fn crossing(rooms: &HashMap<char, Room>, top: char, levels: u32) -> u32 {
+    let n = rooms[&top].recursive.len() as u64;
+    let side = n.pow(levels + 1);
+    let names: Vec<char> = rooms.keys().copied().collect();
+    let index: HashMap<char, u8> = names
+        .iter()
+        .enumerate()
+        .map(|(i, &c)| (c, i as u8))
+        .collect();
+    let tiles: Vec<Tile> = names.iter().map(|c| tile(&rooms[c].mundane)).collect();
+    let kind: Vec<u8> = (0..side * side)
+        .map(|t| index[&name_at(rooms, top, levels, t / side, t % side)])
+        .collect();
+
+    let node = |t: u64, d: usize| t as usize * 4 + d;
+    let mut dist = vec![u32::MAX; (side * side * 4) as usize];
+    let mut heap = BinaryHeap::new();
+    for r in 0..side {
+        let id = node(r * side, WEST);
+        dist[id] = 0;
+        heap.push(Reverse((0u32, id)));
+    }
+    while let Some(Reverse((d, id))) = heap.pop() {
+        if d > dist[id] {
+            continue;
+        }
+        let (t, door) = ((id / 4) as u64, id % 4);
+        let (r, c) = (t / side, t % side);
+        if door == EAST && c == side - 1 {
+            return d;
+        }
+        let here = &tiles[kind[t as usize] as usize];
+        let mut relax = |to: usize, nd: u32| {
+            if nd < dist[to] {
+                dist[to] = nd;
+                heap.push(Reverse((nd, to)));
+            }
+        };
+        for other in 0..4 {
+            if let Some(w) = here.dist[door][other] {
+                relax(node(t, other), d + w);
+            }
+        }
+        let neighbor = match door {
+            NORTH if r > 0 => Some(t - side),
+            EAST if c + 1 < side => Some(t + 1),
+            SOUTH if r + 1 < side => Some(t + side),
+            WEST if c > 0 => Some(t - 1),
+            _ => None,
+        };
+        if let Some(nt) = neighbor {
+            let there = &tiles[kind[nt as usize] as usize];
+            let back = (door + 2) % 4;
+            let lined_up = if door == EAST || door == WEST {
+                here.doors[door].0 == there.doors[back].0
+            } else {
+                here.doors[door].1 == there.doors[back].1
+            };
+            if lined_up {
+                relax(node(nt, back), d + 1);
+            }
+        }
+    }
+    panic!("no way across");
+}
+
+/// Builds the full cell map and runs plain BFS. Only feasible for tiny levels.
+#[cfg(test)]
+fn crossing_brute(rooms: &HashMap<char, Room>, top: char, levels: u32) -> u32 {
+    let n = rooms[&top].recursive.len() as u64;
+    let m = rooms[&top].mundane.len() as u64;
+    let w = n.pow(levels + 1) * m;
+    let open = |r: u64, c: u64| {
+        rooms[&name_at(rooms, top, levels, r / m, c / m)].mundane[(r % m) as usize]
+            [(c % m) as usize]
+            == b'.'
+    };
+    let mut dist = vec![u32::MAX; (w * w) as usize];
+    let mut queue = VecDeque::new();
+    for r in 0..w {
+        if open(r, 0) {
+            dist[(r * w) as usize] = 0;
+            queue.push_back((r, 0));
+        }
+    }
+    while let Some((r, c)) = queue.pop_front() {
+        let d = dist[(r * w + c) as usize];
+        if c == w - 1 {
+            return d;
+        }
+        for (nr, nc) in [
+            (r.wrapping_sub(1), c),
+            (r + 1, c),
+            (r, c.wrapping_sub(1)),
+            (r, c + 1),
+        ] {
+            if nr < w && nc < w && open(nr, nc) && dist[(nr * w + nc) as usize] == u32::MAX {
+                dist[(nr * w + nc) as usize] = d + 1;
+                queue.push_back((nr, nc));
+            }
+        }
+    }
+    panic!("no way across");
+}
+
 fn main() {}
 
 #[cfg(test)]
@@ -233,5 +340,17 @@ Room \"2\":
         assert_eq!(row0, "9222992299t9tt9t9tt992229");
         let row12: String = (0..25).map(|c| name_at(&rooms, 'T', 1, 12, c)).collect();
         assert_eq!(row12, "TTt2TTTt2Tt9t9t222t2TTt2T");
+    }
+
+    #[test]
+    fn crossing_small_levels() {
+        let rooms = parse(EXAMPLE);
+        assert_eq!(crossing(&rooms, 'T', 0), 40);
+        for levels in 0..=1 {
+            assert_eq!(
+                crossing(&rooms, 'T', levels),
+                crossing_brute(&rooms, 'T', levels)
+            );
+        }
     }
 }
