@@ -245,7 +245,158 @@ fn crossing_brute(rooms: &HashMap<char, Room>, top: char, levels: u32) -> u32 {
     panic!("no way across");
 }
 
-fn main() {}
+/// Distances between the centers of each room's four sides, at one level.
+type Summary = HashMap<char, [[Option<u64>; 4]; 4]>;
+
+/// The mundane room sitting at the center of each side of a block, at one level.
+type Centers = HashMap<char, [char; 4]>;
+
+/// The child cell at the center of side `s` of an `n×n` template (`n` odd).
+fn side_center(n: usize, s: usize) -> (usize, usize) {
+    let mid = n / 2;
+    match s {
+        NORTH => (0, mid),
+        EAST => (mid, n - 1),
+        SOUTH => (n - 1, mid),
+        _ => (mid, 0),
+    }
+}
+
+/// Dijkstra over a template's children; node `(i * n + j) * 4 + door`.
+///
+/// Moves: inside a child via its `inner` table, or 1 step to the facing door
+/// of a neighboring child when the two center tiles' doors line up.
+fn children_dist(
+    template: &[Vec<char>],
+    inner: &Summary,
+    centers: &Centers,
+    tiles: &HashMap<char, Tile>,
+    starts: &[usize],
+) -> Vec<u64> {
+    let n = template.len();
+    let mut dist = vec![u64::MAX; n * n * 4];
+    let mut heap = BinaryHeap::new();
+    for &s in starts {
+        dist[s] = 0;
+        heap.push(Reverse((0u64, s)));
+    }
+    while let Some(Reverse((d, id))) = heap.pop() {
+        if d > dist[id] {
+            continue;
+        }
+        let (cell, door) = (id / 4, id % 4);
+        let (i, j) = (cell / n, cell % n);
+        let room = template[i][j];
+        let mut relax = |to: usize, nd: u64| {
+            if nd < dist[to] {
+                dist[to] = nd;
+                heap.push(Reverse((nd, to)));
+            }
+        };
+        for other in 0..4 {
+            if let Some(w) = inner[&room][door][other] {
+                relax(cell * 4 + other, d + w);
+            }
+        }
+        let neighbor = match door {
+            NORTH if i > 0 => Some((i - 1, j)),
+            EAST if j + 1 < n => Some((i, j + 1)),
+            SOUTH if i + 1 < n => Some((i + 1, j)),
+            WEST if j > 0 => Some((i, j - 1)),
+            _ => None,
+        };
+        if let Some((ni, nj)) = neighbor {
+            let back = (door + 2) % 4;
+            let here = &tiles[&centers[&room][door]];
+            let there = &tiles[&centers[&template[ni][nj]][back]];
+            let lined_up = if door == EAST || door == WEST {
+                here.doors[door].0 == there.doors[back].0
+            } else {
+                here.doors[door].1 == there.doors[back].1
+            };
+            if lined_up {
+                relax((ni * n + nj) * 4 + back, d + 1);
+            }
+        }
+    }
+    dist
+}
+
+/// Builds the next level's side-center tables by running Dijkstra over each template.
+fn next_level(
+    rooms: &HashMap<char, Room>,
+    inner: &Summary,
+    centers: &Centers,
+    tiles: &HashMap<char, Tile>,
+) -> (Summary, Centers) {
+    let mut summary = HashMap::new();
+    let mut new_centers = HashMap::new();
+    for (&name, room) in rooms {
+        let t = &room.recursive;
+        let n = t.len();
+        let mut table = [[None; 4]; 4];
+        for s1 in 0..4 {
+            let (i, j) = side_center(n, s1);
+            let dist = children_dist(t, inner, centers, tiles, &[(i * n + j) * 4 + s1]);
+            for s2 in 0..4 {
+                let (i2, j2) = side_center(n, s2);
+                let d = dist[(i2 * n + j2) * 4 + s2];
+                table[s1][s2] = (d != u64::MAX).then_some(d);
+            }
+        }
+        summary.insert(name, table);
+        new_centers.insert(
+            name,
+            std::array::from_fn(|s| {
+                let (i, j) = side_center(n, s);
+                centers[&t[i][j]][s]
+            }),
+        );
+    }
+    (summary, new_centers)
+}
+
+/// Fewest steps across the map after `levels` expansions, without building it.
+///
+/// Assumes paths cross between blocks only at the centers of their sides;
+/// tests check this against the exact solver and the example's known answer.
+fn crossing_fast(rooms: &HashMap<char, Room>, top: char, levels: u32) -> u64 {
+    let tiles: HashMap<char, Tile> = rooms.iter().map(|(&c, r)| (c, tile(&r.mundane))).collect();
+    let mut summary: Summary = tiles
+        .iter()
+        .map(|(&c, t)| (c, t.dist.map(|row| row.map(|d| d.map(u64::from)))))
+        .collect();
+    let mut centers: Centers = rooms.keys().map(|&c| (c, [c; 4])).collect();
+    for _ in 0..levels {
+        (summary, centers) = next_level(rooms, &summary, &centers, &tiles);
+    }
+    let t = &rooms[&top].recursive;
+    let n = t.len();
+    let starts: Vec<usize> = (0..n).map(|i| i * n * 4 + WEST).collect();
+    let dist = children_dist(t, &summary, &centers, &tiles, &starts);
+    (0..n)
+        .map(|i| dist[(i * n + n - 1) * 4 + EAST])
+        .min()
+        .filter(|&d| d != u64::MAX)
+        .expect("no way across")
+}
+
+fn main() {
+    let path = std::env::args()
+        .nth(1)
+        .unwrap_or_else(|| "input.txt".to_string());
+    let rooms = parse(&std::fs::read_to_string(&path).unwrap());
+    let n = rooms[&'T'].recursive.len() as u64;
+    let m = rooms[&'T'].mundane.len();
+    println!("{path}: template {n}x{n}, tile {m}x{m}");
+    for levels in 0.. {
+        let side = n.pow(levels + 1);
+        if side * side > 10_000_000 {
+            break;
+        }
+        println!("levels {levels}: {}", crossing(&rooms, 'T', levels));
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -352,5 +503,22 @@ Room \"2\":
                 crossing_brute(&rooms, 'T', levels)
             );
         }
+    }
+
+    #[test]
+    fn fast_matches_exact() {
+        let rooms = parse(EXAMPLE);
+        for levels in 0..=3 {
+            assert_eq!(
+                crossing_fast(&rooms, 'T', levels),
+                crossing(&rooms, 'T', levels) as u64,
+                "levels {levels}"
+            );
+        }
+    }
+
+    #[test]
+    fn example_eight_levels() {
+        assert_eq!(crossing_fast(&parse(EXAMPLE), 'T', 8), 19472200);
     }
 }
