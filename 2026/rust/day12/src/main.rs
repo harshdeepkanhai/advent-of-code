@@ -387,15 +387,17 @@ fn main() {
         .unwrap_or_else(|| "input.txt".to_string());
     let rooms = parse(&std::fs::read_to_string(&path).unwrap());
     let n = rooms[&'T'].recursive.len() as u64;
-    let m = rooms[&'T'].mundane.len();
-    println!("{path}: template {n}x{n}, tile {m}x{m}");
     for levels in 0.. {
         let side = n.pow(levels + 1);
         if side * side > 10_000_000 {
             break;
         }
-        println!("levels {levels}: {}", crossing(&rooms, 'T', levels));
+        let exact = crossing(&rooms, 'T', levels) as u64;
+        let fast = crossing_fast(&rooms, 'T', levels);
+        println!("levels {levels}: exact {exact}, fast {fast}");
+        assert_eq!(exact, fast, "center model disagrees at level {levels}");
     }
+    println!("Part 1: {}", crossing_fast(&rooms, 'T', 8));
 }
 
 #[cfg(test)]
