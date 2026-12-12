@@ -4,3 +4,6 @@ target/
 
 .ruff_cache/
 __pycache__/
+
+2026/fortran66/day12/day12
+*.out
